@@ -864,8 +864,8 @@ function EtapeSymptome({
 
   if (loading) return <Loading />;
 
-  // Plus de choix « Autre » : on choisit un problème de la liste. Catégorie sans
-  // liste de problèmes : on décrit directement le problème.
+  // « Autre problème » (bouton en fin de liste) : on décrit le problème ; le titre du
+  // ticket reprend le début de la description. Catégorie sans liste : description directe.
   const normalSymptomes = symptomes.filter((s) => !/^autre\b/i.test(s.libelle.trim()));
   const sansListe = normalSymptomes.length === 0;
 
@@ -939,6 +939,13 @@ function EtapeSymptome({
             <span className="text-[12px] text-white leading-tight">{s.libelle}</span>
           </button>
         ))}
+        <button
+          onClick={() => setIsAutre(true)}
+          className="bg-[#131836] border border-dashed border-white/[0.15] rounded-2xl p-4 text-center active:scale-[0.97] active:border-[#E85A9B] transition-all min-h-[90px] flex flex-col items-center justify-center gap-2"
+        >
+          <span className="text-3xl">{'\u270F\uFE0F'}</span>
+          <span className="text-[12px] text-white leading-tight">Autre problème (décrire)</span>
+        </button>
       </div>
     </div>
   );
