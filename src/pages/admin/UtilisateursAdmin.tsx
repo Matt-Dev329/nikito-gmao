@@ -254,6 +254,11 @@ function UserRow({
                 {user.profil_technicien === 'arcade' ? 'Arcade' : user.profil_technicien === 'karting' ? 'Karting' : 'Nikito'}
               </span>
             )}
+            {user.role_code === 'staff_operationnel' && user.signalement_avec_validation && (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber/15 text-amber">
+                Tickets avec validation
+              </span>
+            )}
             {user.role_code === 'staff_operationnel' && user.signalement_karting && (
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-nikito-cyan/15 text-nikito-cyan">
                 Signale le karting

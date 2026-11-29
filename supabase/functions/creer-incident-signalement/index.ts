@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
     // 2. Get user role to determine validation_manager
     const { data: user } = await supabase
       .from("utilisateurs")
-      .select("id, prenom, nom, actif, signalement_karting, role_id, roles:role_id(code)")
+      .select("id, prenom, nom, actif, signalement_karting, signalement_avec_validation, role_id, roles:role_id(code)")
       .eq("id", body.declare_par_id)
       .maybeSingle();
 
@@ -97,29 +97,41 @@ Deno.serve(async (req: Request) => {
       .eq("id", body.categorie_id)
       .maybeSingle();
 
-    // Le staff fait les contrôles mais ne crée pas de tickets, sauf les staff
-    // autorisés au karting (signalement_karting), et uniquement pour le karting
+    // Le staff fait les contrôles mais ne crée pas de tickets, sauf :
+    // - les staff autorisés au karting (signalement_karting), pour le karting : envoyé directement
+    // - les staff autorisés avec validation (signalement_avec_validation), tout leur parc :
+    //   ticket « À valider » par le directeur ou le manager principal du parc
+    let needsManagerApproval = false;
     if (!user || roleCode === "staff_operationnel") {
-      const kartingAutorise = !!user && user.actif === true && user.signalement_karting === true;
-      if (!kartingAutorise) {
+      const actif = !!user && user.actif === true;
+      const kartingAutorise = actif && user!.signalement_karting === true;
+      const avecValidation = actif && (user as { signalement_avec_validation?: boolean }).signalement_avec_validation === true;
+      if (!kartingAutorise && !avecValidation) {
         return jsonResponse({ success: false, error: "Le staff ne peut pas créer de ticket : préviens ton manager" }, 403);
       }
-      let estKarting = categorie?.activite === "Karting";
-      if (estKarting && body.equipement_id) {
+      // L'équipement doit être celui de la catégorie et du parc déclarés
+      let equipementOk = true;
+      if (body.equipement_id) {
         const { data: eq } = await supabase
           .from("equipements")
           .select("categorie_id, parc_id")
           .eq("id", body.equipement_id)
           .maybeSingle();
-        estKarting = eq?.categorie_id === body.categorie_id && eq?.parc_id === body.parc_id;
+        equipementOk = eq?.categorie_id === body.categorie_id && eq?.parc_id === body.parc_id;
       }
-      if (!estKarting) {
-        return jsonResponse({ success: false, error: "Tu peux signaler uniquement des pannes du karting" }, 403);
+      const estKarting = categorie?.activite === "Karting" && equipementOk;
+      if (kartingAutorise && estKarting) {
+        needsManagerApproval = false;
+      } else if (avecValidation && equipementOk) {
+        needsManagerApproval = true;
+      } else {
+        return jsonResponse({
+          success: false,
+          error: avecValidation ? "Équipement introuvable dans ce parc" : "Tu peux signaler uniquement des pannes du karting",
+        }, 403);
       }
       body.mode_expert = null;
     }
-    // Ticket karting du staff autorisé : envoyé directement aux techniciens
-    const needsManagerApproval = false;
 
     const prioriteChoisie = ["bloquant", "majeur", "mineur"].includes(body.priorite_choisie ?? "") ? body.priorite_choisie! : null;
     const criticiteCode = body.mode_expert?.priorite_override

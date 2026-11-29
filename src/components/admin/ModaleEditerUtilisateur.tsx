@@ -7,7 +7,7 @@ import {
   useModifierUtilisateur,
   useDefinirProfilTechnicien,
   useDefinirPeutIntervenir,
-  useDefinirSignalementKarting,
+  useDefinirSignalementKarting, useDefinirSignalementAvecValidation,
   useUtilisateursActifs,
   PROFILS_TECHNICIEN,
   type ProfilTechnicien,
@@ -36,6 +36,8 @@ export function ModaleEditerUtilisateur({ open, onClose, utilisateur }: Props) {
   const [peutIntervenir, setPeutIntervenir] = useState(utilisateur.peut_intervenir ?? false);
   const kartingMutation = useDefinirSignalementKarting();
   const [signaleKarting, setSignaleKarting] = useState(utilisateur.signalement_karting ?? false);
+  const avecValidationMutation = useDefinirSignalementAvecValidation();
+  const [signaleAvecValidation, setSignaleAvecValidation] = useState(utilisateur.signalement_avec_validation ?? false);
   // Texte indicatif : techniciens déjà dans chaque type (ex. Baptiste, Samy pour Nikito)
   const { data: actifs } = useUtilisateursActifs();
   const membresDuProfil = (code: ProfilTechnicien) =>
@@ -69,6 +71,7 @@ export function ModaleEditerUtilisateur({ open, onClose, utilisateur }: Props) {
     setProfil(utilisateur.profil_technicien ?? 'polyvalent');
     setPeutIntervenir(utilisateur.peut_intervenir ?? false);
     setSignaleKarting(utilisateur.signalement_karting ?? false);
+    setSignaleAvecValidation(utilisateur.signalement_avec_validation ?? false);
     setErreur(null);
     setResetSent(false);
   }, [utilisateur]);
@@ -97,6 +100,9 @@ export function ModaleEditerUtilisateur({ open, onClose, utilisateur }: Props) {
       }
       if (peutReglerProfil && signaleKarting !== (utilisateur.signalement_karting ?? false)) {
         await kartingMutation.mutateAsync({ utilisateur_id: utilisateur.id, autorise: roleCode === 'staff_operationnel' && signaleKarting });
+      }
+      if (peutReglerProfil && signaleAvecValidation !== (utilisateur.signalement_avec_validation ?? false)) {
+        await avecValidationMutation.mutateAsync({ utilisateur_id: utilisateur.id, autorise: roleCode === 'staff_operationnel' && signaleAvecValidation });
       }
       onClose();
     } catch (e) {
@@ -217,6 +223,21 @@ export function ModaleEditerUtilisateur({ open, onClose, utilisateur }: Props) {
             <span>
               Peut signaler les pannes du karting
               <span className="block text-[10px] text-faint">Bouton « Signaler une panne » sur la tablette, uniquement pour le karting</span>
+            </span>
+          </label>
+        )}
+
+        {peutReglerProfil && roleCode === 'staff_operationnel' && (
+          <label className="flex items-start gap-2 mb-4 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={signaleAvecValidation}
+              onChange={(e) => setSignaleAvecValidation(e.target.checked)}
+              className="accent-nikito-pink mt-0.5"
+            />
+            <span>
+              Peut faire des tickets (avec validation)
+              <span className="block text-[10px] text-faint">Tous les équipements de son parc ; le ticket passe dans « À valider » avant d’aller aux techniciens</span>
             </span>
           </label>
         )}
