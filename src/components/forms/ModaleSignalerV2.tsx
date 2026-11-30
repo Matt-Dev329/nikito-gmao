@@ -161,6 +161,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
   const [resultBt, setResultBt] = useState<string | null>(null);
   const [resultPriorite, setResultPriorite] = useState<string | null>(null);
   const [resultValidation, setResultValidation] = useState<string | null>(null);
+  const [resultRegroupe, setResultRegroupe] = useState(false);
   const [recherche, setRecherche] = useState('');
   const [doublons, setDoublons] = useState<TicketEnCours[]>([]);
 
@@ -192,6 +193,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
     setSubmitting(false);
     setSubmitError(null);
     setResultBt(null);
+    setResultRegroupe(false);
     setResultPriorite(null);
     setResultValidation(null);
     setRecherche('');
@@ -223,6 +225,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
     setRecherche('');
     setSubmitError(null);
     setResultBt(null);
+    setResultRegroupe(false);
     if (parcId) {
       setEtape('categorie');
     } else {
@@ -299,6 +302,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
             payload
           );
           setResultBt(null);
+          setResultRegroupe(false);
           setResultPriorite(
             state.prioriteOverride ?? state.prioriteChoisie ?? (state.prioriteEscaladee ? 'bloquant' : (state.categorie.criticite_defaut ?? 'mineur'))
           );
@@ -322,6 +326,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
         return;
       }
       setResultBt(data.numero_bt);
+      setResultRegroupe(data.regroupe === true);
       setResultPriorite(data.priorite_code);
       setResultValidation(data.validation_manager);
       setEtape('succes');
@@ -449,6 +454,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
               numeroBt={resultBt}
               prioriteCode={resultPriorite}
               validationManager={resultValidation}
+              regroupe={resultRegroupe}
               onNouveau={resetFlow}
               onRetour={onClose}
             />
@@ -1504,12 +1510,14 @@ function EtapeSucces({
   numeroBt,
   prioriteCode,
   validationManager,
+  regroupe,
   onNouveau,
   onRetour,
 }: {
   numeroBt: string | null;
   prioriteCode: string | null;
   validationManager: string | null;
+  regroupe: boolean;
   onNouveau: () => void;
   onRetour: () => void;
 }) {
@@ -1543,6 +1551,11 @@ function EtapeSucces({
         <div className="text-2xl font-bold text-white mb-2">Signalement #{numeroBt}</div>
       )}
 
+      {regroupe && (
+        <div className="text-sm text-nikito-cyan mb-3 max-w-[320px]">
+          Un ticket était déjà ouvert sur cette machine : ton problème y a été ajouté (description et photos).
+        </div>
+      )}
       {validationManager === 'hors_ligne' ? (
         <div className="text-sm text-[#FFB547] mb-6 max-w-[320px]">
           Hors connexion : le signalement est enregistré sur l'appareil et sera envoyé automatiquement au retour du

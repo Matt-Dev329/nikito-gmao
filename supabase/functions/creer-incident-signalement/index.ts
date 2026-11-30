@@ -173,7 +173,85 @@ Deno.serve(async (req: Request) => {
       titre = `${body.equipement_manquant_label ?? "Equipement inconnu"} — ${symptomeLabel}`;
     }
 
-    // 6. INSERT incident — triggers handle numero_bt, notif, recurrence, 5P
+    // 6. Même machine, ticket encore en cours : le nouveau problème est ajouté à ce
+    // ticket (description, photos, niveau le plus grave) au lieu d'en créer un autre
+    if (body.equipement_id && body.est_brouillon !== true) {
+      const { data: existant } = await supabase
+        .from("incidents")
+        .select("id, numero_bt, description, photos_urls, meta, assigne_a_id, validation_manager, niveaux_priorite:priorite_id(code, ordre)")
+        .eq("equipement_id", body.equipement_id)
+        .in("statut", ["ouvert", "assigne", "en_cours", "en_pause"])
+        .eq("est_brouillon", false)
+        .eq("est_formation", false)
+        .is("supprime_le", null)
+        .or("validation_manager.is.null,validation_manager.neq.refuse")
+        .order("declare_le", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (existant) {
+        const prioExistante = existant.niveaux_priorite as { code: string; ordre: number } | null;
+        const { data: prioNouvelle } = await supabase
+          .from("niveaux_priorite")
+          .select("id, code, ordre")
+          .eq("id", priorite.id)
+          .maybeSingle();
+        const plusGrave = !!prioNouvelle && (!prioExistante || prioNouvelle.ordre < prioExistante.ordre);
+        const declarant = [user?.prenom, user?.nom].filter(Boolean).join(" ") || "Quelqu'un";
+        const quand = new Date().toLocaleString("fr-FR", {
+          timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+        });
+        const ajout = `➕ Autre problème signalé le ${quand} par ${declarant} : ${symptomeLabel}` +
+          (body.symptome_libre && body.symptome_libre.trim() !== symptomeLabel ? ` — ${body.symptome_libre.trim()}` : "");
+        const meta = (existant.meta ?? {}) as Record<string, unknown>;
+        const problemes = Array.isArray(meta.problemes_ajoutes) ? meta.problemes_ajoutes : [];
+        const photos = [...new Set([...((existant.photos_urls as string[] | null) ?? []), ...medias])];
+        const { error: majErr } = await supabase
+          .from("incidents")
+          .update({
+            description: [existant.description, ajout].filter(Boolean).join("\n\n"),
+            photos_urls: photos,
+            ...(plusGrave ? { priorite_id: priorite.id } : {}),
+            meta: {
+              ...meta,
+              problemes_ajoutes: [...problemes, {
+                le: new Date().toISOString(),
+                par_id: body.declare_par_id,
+                par_nom: declarant,
+                symptome_id: body.symptome_id,
+                symptome: symptomeLabel,
+                description: body.symptome_libre,
+                priorite: priorite.code,
+                medias,
+                via: body.via ?? "tablette_signalement",
+              }],
+            },
+          })
+          .eq("id", existant.id);
+        if (majErr) {
+          console.error("Regroupement ticket error:", majErr);
+          return jsonResponse({ success: false, error: majErr.message }, 500);
+        }
+        // Technicien déjà sur le ticket : prévenu du nouveau problème
+        if (existant.assigne_a_id) {
+          await supabase.rpc("notifier_push", {
+            p_utilisateur_id: existant.assigne_a_id,
+            p_titre: `Nouveau problème · ${existant.numero_bt}`,
+            p_corps: `${symptomeLabel} (signalé par ${declarant})`,
+            p_url: `/gmao/operations/${existant.numero_bt}`,
+          }).then(() => undefined, () => undefined);
+        }
+        return jsonResponse({
+          success: true,
+          incident_id: existant.id,
+          numero_bt: existant.numero_bt,
+          priorite_code: plusGrave ? priorite.code : (prioExistante?.code ?? priorite.code),
+          validation_manager: existant.validation_manager,
+          regroupe: true,
+        });
+      }
+    }
+
+    // 7. INSERT incident — triggers handle numero_bt, notif, recurrence, 5P
     const { data: incident, error: insertErr } = await supabase
       .from("incidents")
       .insert({
