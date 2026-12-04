@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
         .eq("est_formation", false)
         .in("statut", ["resolu", "ferme"])
         .gte("resolu_le", ilYa7j),
-      service.from("parcs").select("code, nom").eq("actif", true).neq("code", "ECO").order("code"),
+      service.from("parcs").select("code, nom").eq("actif", true).eq("en_production", true).neq("code", "ECO").order("code"),
       service.from("utilisateurs").select("email, roles!inner(code)").eq("actif", true).eq("roles.code", "chef_maintenance"),
     ]);
     if (error) throw error;

@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
       { data: chefs },
       { data: rouverts },
     ] = await Promise.all([
-      service.from("parcs").select("id, code, nom").eq("actif", true).neq("code", "ECO").order("code"),
+      service.from("parcs").select("id, code, nom").eq("actif", true).eq("en_production", true).neq("code", "ECO").order("code"),
       service
         .from("incidents")
         .select(

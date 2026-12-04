@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
     const finMois = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
 
     const [parcsRes, ctrlRes] = await Promise.all([
-      supabase.from("parcs").select("id, code, nom").eq("actif", true),
+      supabase.from("parcs").select("id, code, nom").eq("actif", true).eq("en_production", true),
       supabase
         .from("controles")
         .select("parc_id")
