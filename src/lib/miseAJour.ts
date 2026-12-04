@@ -87,6 +87,7 @@ function surveillerNouvelleVersion(): void {
 
 export function initialiserMisesAJour(): void {
   if (typeof window === 'undefined') return;
+  void verifierMiseAJourBloquee();
   surveillerNouvelleVersion();
   if (!('serviceWorker' in navigator)) return;
   registerSW({
@@ -135,8 +136,64 @@ function attendreNouvelleVersion(delaiMs: number): Promise<void> {
   });
 }
 
+const CLE_MAJ_DEPUIS = 'alba:maj_depuis';
+const CLE_MAJ_FORCEE = 'alba:maj_forcee';
+
+/**
+ * Remise à zéro : supprime le service worker et les caches de l'appli, puis
+ * recharge depuis le réseau. Utilisé quand la mise à jour normale ne prend pas
+ * (l'appareil restait sur l'ancienne version et le bandeau revenait sans fin).
+ * Les brouillons de saisie (localStorage) ne sont pas touchés.
+ */
+async function miseAJourForcee(): Promise<void> {
+  try {
+    sessionStorage.setItem(CLE_MAJ_FORCEE, '1');
+  } catch {
+    // stockage indisponible
+  }
+  try {
+    const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+    await Promise.all(regs.map((r) => r.unregister()));
+  } catch {
+    // pas de service worker
+  }
+  try {
+    const noms = (await window.caches?.keys()) ?? [];
+    await Promise.all(noms.map((n) => window.caches.delete(n)));
+  } catch {
+    // pas de cache
+  }
+  window.location.reload();
+}
+
+/** Après un rechargement, toujours l'ancienne version alors qu'une nouvelle est en ligne : remise à zéro (une fois). */
+export async function verifierMiseAJourBloquee(): Promise<void> {
+  try {
+    if (typeof __ALBA_BUILD__ === 'undefined') return;
+    const depuis = sessionStorage.getItem(CLE_MAJ_DEPUIS);
+    if (!depuis) return;
+    if (depuis !== __ALBA_BUILD__) {
+      sessionStorage.removeItem(CLE_MAJ_DEPUIS); // mise à jour réussie
+      return;
+    }
+    if (sessionStorage.getItem(CLE_MAJ_FORCEE)) return; // déjà tenté : pas de boucle
+    if (await nouvelleVersionPubliee()) await miseAJourForcee();
+  } catch {
+    // stockage indisponible
+  }
+}
+
 /** Vérifie la version, attend qu'elle soit installée, puis recharge complètement l'appli. */
 export async function actualiserApplication(): Promise<void> {
+  let dejaTente = false;
+  try {
+    dejaTente = sessionStorage.getItem(CLE_MAJ_DEPUIS) === __ALBA_BUILD__;
+    sessionStorage.setItem(CLE_MAJ_DEPUIS, __ALBA_BUILD__);
+  } catch {
+    // stockage indisponible
+  }
+  // Deuxième essai dans la même session sans succès : remise à zéro directe
+  if (dejaTente) return miseAJourForcee();
   await verifierMiseAJour();
   await attendreNouvelleVersion(15000);
   window.location.reload();
