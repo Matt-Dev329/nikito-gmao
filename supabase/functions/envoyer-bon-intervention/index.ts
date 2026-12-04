@@ -97,19 +97,11 @@ Deno.serve(async (req: Request) => {
       .eq("auth_user_id", auth?.user?.id ?? "")
       .maybeSingle();
 
-    const [{ data: dest }, { data: liensParc }, { data: direction }] = await Promise.all([
-      service.rpc("destinataires_mise_a_jour", { p_parc: bon.parc_id }),
-      service.from("parcs_utilisateurs").select("utilisateur_id").eq("parc_id", bon.parc_id),
-      service.from("utilisateurs").select("email, roles!inner(code)").eq("actif", true).eq("roles.code", "direction"),
-    ]);
-    const idsParc = (liensParc ?? []).map((l: { utilisateur_id: string }) => l.utilisateur_id);
-    const { data: managers } = idsParc.length
-      ? await service.from("utilisateurs").select("email, roles!inner(code)").eq("actif", true)
-        .in("id", idsParc).eq("roles.code", "manager_parc")
-      : { data: [] };
+    // Destinataires : adresse générique du parc + Ryad, Matthieu, Dina (emails_documents_parc)
+    const { data: dest } = await service.rpc("emails_documents_parc", { p_parc: bon.parc_id });
     const emails = [...new Set(
-      [...(dest ?? []), ...(direction ?? []), ...(managers ?? [])]
-        .map((x: { email: string | null }) => x.email?.trim().toLowerCase())
+      ((dest ?? []) as { email: string | null }[])
+        .map((x) => x.email?.trim().toLowerCase())
         .filter(Boolean),
     )] as string[];
     if (!emails.length) return repondre({ success: false, error: "Aucun destinataire pour ce parc" }, 400);

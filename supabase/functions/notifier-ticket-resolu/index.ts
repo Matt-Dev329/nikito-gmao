@@ -119,11 +119,11 @@ Deno.serve(async (req: Request) => {
     const ids = [...new Set((liens ?? []).map((l: { utilisateur_id: string }) => l.utilisateur_id))];
     const [{ data: equipeParc }, { data: chefs }] = await Promise.all([
       ids.length
-        ? service.from("utilisateurs").select("id, email, roles!inner(code)").eq("actif", true)
+        ? service.from("utilisateurs").select("id, roles!inner(code)").eq("actif", true)
           .in("id", ids).in("roles.code", ["directeur_parc", "manager_parc"])
         : Promise.resolve({ data: [] }),
       // Chef d'équipe et direction : tous les parcs
-      service.from("utilisateurs").select("id, email, roles!inner(code)").eq("actif", true)
+      service.from("utilisateurs").select("id, roles!inner(code)").eq("actif", true)
         .in("roles.code", ["chef_maintenance", "direction"]),
     ]);
     const users = [...new Map([...(equipeParc ?? []), ...(chefs ?? [])].map((u: { id: string }) => [u.id, u])).values()];
@@ -150,25 +150,32 @@ Deno.serve(async (req: Request) => {
       ...(iv?.actions_realisees ? [["Actions", iv.actions_realisees] as [string, string]] : []),
     ];
 
+    // Notification sur le téléphone : équipe du parc, chef d'équipe et direction (inchangé)
     let envoyes = 0;
-    for (const u of users as { id: string; email: string | null }[]) {
+    for (const u of users as { id: string }[]) {
       await service.rpc("notifier_push", { p_utilisateur_id: u.id, p_titre: titre, p_corps: texte, p_url: url });
-      if (resendApiKey && u.email) {
-        const r = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            from: "ALBA by Nikito <noreply@nikito.tech>",
-            to: [u.email],
-            subject: titre,
-            html: corpsMail(titre, lignes, `${siteUrl}${url}`),
-          }),
-        });
-        if (!r.ok) console.error("notifier-ticket-resolu: Resend", r.status, await r.text());
-      }
       envoyes++;
     }
-    return repondre({ success: true, envoyes });
+    // Mail (rapport de réparation) : adresse générique du parc + Ryad, Matthieu, Dina
+    const listes = await Promise.all(parcIds.map((p) => service.rpc("emails_documents_parc", { p_parc: p })));
+    const emails = [...new Set(
+      listes.flatMap((l) => ((l.data ?? []) as { email: string | null }[]).map((x) => x.email?.trim().toLowerCase()))
+        .filter(Boolean),
+    )] as string[];
+    for (const email of resendApiKey ? emails : []) {
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: "ALBA by Nikito <noreply@nikito.tech>",
+          to: [email],
+          subject: titre,
+          html: corpsMail(titre, lignes, `${siteUrl}${url}`),
+        }),
+      });
+      if (!r.ok) console.error("notifier-ticket-resolu: Resend", r.status, await r.text());
+    }
+    return repondre({ success: true, envoyes, mails: emails.length });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("notifier-ticket-resolu:", message);
