@@ -7,6 +7,7 @@ import { voitTableauDeBord } from '@/lib/acces';
 import { roleLabels } from '@/lib/tokens';
 import { cn } from '@/lib/utils';
 import { FichePersonne, type PersonneStat } from './FichePersonne';
+import { RapportStats } from './RapportStats';
 
 /**
  * Stats de l'équipe (Ryad uniquement, discret : invisible pour les autres
@@ -250,6 +251,8 @@ function ContenuStats() {
           Comptes actifs
         </label>
       </div>
+
+      <RapportStats jours={jours} parc={parc} />
 
       {/* Blessés de la période (en haut) */}
       <div className="bg-bg-card rounded-xl border border-red/30 p-3.5 flex flex-col gap-3">
