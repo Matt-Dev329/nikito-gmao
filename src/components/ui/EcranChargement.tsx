@@ -1,14 +1,12 @@
 import { useEcranLarge } from '@/hooks/useEcranLarge';
-import { VideoFond } from '@/components/ui/VideoFond';
 
-/** Écran de chargement : logo animé Nikito Maintenance plein écran (vertical sur téléphone) */
+/** Écran de chargement : visuel Nikito Maintenance (fourgon gris) plein écran (vertical sur téléphone) */
 export function EcranChargement() {
   const large = useEcranLarge();
   return (
     <div className="fixed inset-0 z-[400] bg-fond-nuit-haut">
-      <VideoFond
-        src={large ? '/logo-anime.mp4' : '/logo-anime-tel.mp4'}
-        poster={large ? '/logo-anime.jpg' : '/logo-anime-tel.jpg'}
+      <img
+        src={large ? '/fond-fourgon-paysage.webp' : '/fond-fourgon-portrait.webp'}
         alt="Nikito Maintenance"
         className="w-full h-full object-cover"
       />

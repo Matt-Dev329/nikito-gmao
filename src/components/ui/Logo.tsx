@@ -1,5 +1,4 @@
 import { cn } from '@/lib/utils';
-import { VideoFond } from '@/components/ui/VideoFond';
 
 interface LogoProps {
   size?: 'sm' | 'md' | 'lg';
@@ -15,12 +14,11 @@ const sizes = {
   lg: { mark: 'w-14 h-14', bandeau: 'w-[260px]' },
 };
 
-/** Logo animé Nikito Maintenance (en boucle, sans son ni bouton) */
+/** Visuel Nikito Maintenance (fourgon gris, image fixe) */
 export function LogoAnime({ className }: { className?: string }) {
   return (
-    <VideoFond
-      src="/logo-anime-petit.mp4"
-      poster="/logo-anime.jpg"
+    <img
+      src="/fond-fourgon-paysage.webp"
       alt="Nikito Maintenance"
       className={cn('rounded-lg aspect-video object-cover bg-fond-nuit-haut', className)}
     />

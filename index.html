@@ -15,10 +15,7 @@
     <style>
       /* Écran de démarrage (avant le chargement de l'appli) : logo animé plein écran */
       .alba-demarrage { position: fixed; inset: 0; background: #0A0B26; }
-      .alba-demarrage video { width: 100%; height: 100%; object-fit: cover; }
-      .alba-demarrage video::-webkit-media-controls,
-      .alba-demarrage video::-webkit-media-controls-overlay-play-button,
-      .alba-demarrage video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; opacity: 0; }
+      .alba-demarrage img { width: 100%; height: 100%; object-fit: cover; }
       .alba-demarrage .large { display: none; }
       @media (min-width: 768px) and (min-height: 600px) and (orientation: landscape) {
         .alba-demarrage .large { display: block; }
@@ -29,7 +26,7 @@
   <body>
     <div id="root">
       <!-- Écran de démarrage : remplacé par l'application dès qu'elle est chargée -->
-      <div class="alba-demarrage"><video class="tel" src="/logo-anime-tel.mp4" poster="/logo-anime-tel.jpg" autoplay muted loop playsinline disablepictureinpicture></video><video class="large" src="/logo-anime.mp4" poster="/logo-anime.jpg" autoplay muted loop playsinline disablepictureinpicture></video></div>
+      <div class="alba-demarrage"><img class="tel" src="/fond-fourgon-portrait.webp" alt="Nikito Maintenance" /><img class="large" src="/fond-fourgon-paysage.webp" alt="Nikito Maintenance" /></div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
