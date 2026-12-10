@@ -262,7 +262,7 @@ function ContenuStats() {
           <div className="text-[12px] text-dim">
             {blesses.hopital > 0 && <>{blesses.hopital} évacué{blesses.hopital > 1 ? 's' : ''} à l’hôpital · </>}
             {blesses.appeles} client{blesses.appeles > 1 ? 's' : ''} rappelé{blesses.appeles > 1 ? 's' : ''}
-            {blesses.aAppeler > 0 && <span className="text-amber"> · {blesses.aAppeler} niveau 3 à rappeler</span>}
+            {blesses.aAppeler > 0 && <span className="text-amber"> · {blesses.aAppeler} client{blesses.aAppeler > 1 ? 's' : ''} à rappeler</span>}
           </div>
         </div>
         {blesses.total > 0 && (

@@ -36,7 +36,7 @@ function exporterRegistre(liste: DeclarationBlesse[]) {
     d.est_mineur ? 'Oui' : 'Non', d.victime_adresse ?? '', d.victime_cp_ville ?? '', d.contact_telephone ?? '',
     ouiNon(d.peut_se_deplacer), ouiNon(d.secouristes), d.secouristes_heure?.slice(0, 5) ?? '', d.staff_referent ?? '',
     ouiNon(d.manager_informe), d.manager_prenom ?? '', d.circonstances ?? '', d.declare_par_nom ?? '', dateHeure(d.declare_le),
-    d.client_appele_le ? dateHeure(d.client_appele_le) : d.niveau === 3 ? 'À appeler' : '',
+    d.client_appele_le ? dateHeure(d.client_appele_le) : (d.niveau === 3 || d.a_rappeler) ? 'À appeler' : '',
     d.client_appele_par_nom ?? '', d.client_appel_note ?? '',
   ]);
   const csv = [entetes, ...lignes].map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
@@ -235,7 +235,7 @@ export function PageBlesses() {
                   <span className="text-nikito-cyan font-semibold">{d.parcs?.code}</span>
                   <span>{d.activite}</span>
                   {d.est_mineur && <span className="text-[11px] bg-amber/15 text-amber px-2 py-0.5 rounded-md">Mineur</span>}
-                  {d.niveau === 3 &&
+                  {(d.niveau === 3 || d.a_rappeler) &&
                     (d.client_appele_le ? (
                       <span className="text-[11px] bg-green/15 text-green px-2 py-0.5 rounded-md">📞 Client appelé</span>
                     ) : (
@@ -250,7 +250,7 @@ export function PageBlesses() {
               </button>
               {ouvert === d.id && (
                 <div className="px-4 pb-4 grid gap-x-6 gap-y-1.5 sm:grid-cols-2 text-[13px] border-t border-white/[0.06] pt-3">
-                  {d.niveau === 3 && (
+                  {(d.niveau === 3 || d.a_rappeler) && (
                     <div
                       className={cn(
                         'sm:col-span-2 mb-2 rounded-[10px] border px-3 py-2.5 flex flex-wrap items-center gap-3',

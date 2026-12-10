@@ -102,6 +102,8 @@ export function FormulaireBlesse({
   const [cpVille, setCpVille] = useState('');
   const [telephone, setTelephone] = useState('');
   const [niveau, setNiveau] = useState<number | null>(null);
+  // Niveau 2 : client à rappeler (le niveau 3 l'est toujours)
+  const [aRappeler, setARappeler] = useState(false);
   const [blessure, setBlessure] = useState('');
   const [date, setDate] = useState(aujourdhuiParis());
   const [heure, setHeure] = useState(heureActuelle());
@@ -143,6 +145,7 @@ export function FormulaireBlesse({
     if (!emplacementFinal) m.push('emplacement');
     if (secouristes === null) m.push('intervention des secouristes');
     if (secouristes && !heureSecouristes) m.push('heure de prise en charge des secouristes');
+    if (niveau === 3 && secouristes === false) m.push('niveau 3 uniquement avec intervention des secouristes (sinon choisir le niveau 2)');
     if (!referent.trim()) m.push('staff référent');
     if (managerInforme === null) m.push('manager au courant');
     if (managerInforme && !managerPrenom.trim()) m.push('prénom du manager');
@@ -169,6 +172,7 @@ export function FormulaireBlesse({
           victime_cp_ville: cpVille,
           contact_telephone: telephone,
           niveau,
+          a_rappeler: niveau === 2 ? aRappeler : niveau === 3,
           blessure,
           survenu_le: new Date(`${date}T${heure}`).toISOString(),
           activite,
@@ -252,6 +256,20 @@ export function FormulaireBlesse({
             valeur={niveau}
             onChange={setNiveau}
           />
+          {niveau === 2 && (
+            <label className="flex items-center gap-2.5 mt-2.5 px-3 min-h-[44px] rounded-[10px] border border-amber/40 bg-amber/[0.06] text-[13px] cursor-pointer">
+              <input type="checkbox" checked={aRappeler} onChange={(e) => setARappeler(e.target.checked)} className="accent-nikito-cyan w-4 h-4" />
+              <span>
+                📞 <strong>Client à rappeler</strong>
+                <span className="block text-[11px] text-dim">Rappel envoyé au manager tant que l’appel n’est pas validé</span>
+              </span>
+            </label>
+          )}
+          {niveau === 3 && secouristes === false && (
+            <div className="mt-2 text-[12px] text-red">
+              Le niveau 3 est réservé aux blessures avec intervention des secouristes : choisis le niveau 2.
+            </div>
+          )}
         </Question>
         <Question n={9} titre="Type et localisation de la blessure (exemple : entorse de la cheville)">
           <input value={blessure} onChange={(e) => setBlessure(e.target.value)} className={champ} />

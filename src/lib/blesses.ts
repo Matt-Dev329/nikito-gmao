@@ -77,7 +77,7 @@ export const EMPLACEMENTS: Record<string, string[]> = {
 export const NIVEAUX_BLESSURE = [
   { niveau: 1, titre: 'Niveau 1', detail: 'Blessure mineure et passagère (maux de tête, petite foulure, petit choc…)' },
   { niveau: 2, titre: 'Niveau 2', detail: 'Blessure modérée qui ne nécessite pas l’intervention des secouristes (petite entorse, saignement léger…)' },
-  { niveau: 3, titre: 'Niveau 3', detail: 'Blessure importante : avis médical et/ou intervention des secouristes (fracture, grosse entorse, luxation…)' },
+  { niveau: 3, titre: 'Niveau 3', detail: 'Blessure importante avec intervention des secouristes (fracture, grosse entorse, luxation…)' },
 ] as const;
 
 /** Registre et déclaration : comptes internes (hors technicien) ; le staff déclare depuis sa tablette */
@@ -110,6 +110,7 @@ export interface DeclarationBlesse {
   declare_le: string;
   /** Niveau 3 : appel du client validé (les rappels tous les 3 jours s'arrêtent) */
   client_appele_le?: string | null;
+  a_rappeler?: boolean | null;
   client_appele_par_nom?: string | null;
   client_appel_note?: string | null;
   parcs?: { code: string; nom: string } | null;

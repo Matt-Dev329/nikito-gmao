@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
     const siteUrl = Deno.env.get("SITE_URL") || "https://nikito.tech";
     const service = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // Rappel « appeler le client » (niveau 3, tous les 3 jours tant que l'appel
+    // Rappel « appeler le client » (niveau 3 ou niveau 2 « à rappeler », tous les 3 jours tant que l'appel
     // n'est pas validé) : déclenché par le cron rappels_appel_client_blesses
     if (corps.rappel_appel === true) {
       const { data: r, error: errR } = await service.rpc("reserver_mail_rappel_appel", { p_id: id });
@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
       const htmlR = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head>
 <body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#1a1a2e;">
 <p style="border-left:4px solid #d6336c;background:#f8f9fa;padding:10px 14px;margin:0 0 16px;">
-<strong>📞 Client à rappeler · ${echapper(r.parc_nom ?? "")} · ${echapper(r.numero)}</strong><br/>Blessé niveau 3 déclaré il y a ${jours} jour${jours > 1 ? "s" : ""} — appel au client pas encore validé.
+<strong>📞 Client à rappeler · ${echapper(r.parc_nom ?? "")} · ${echapper(r.numero)}</strong><br/>Blessé niveau ${r.niveau} déclaré il y a ${jours} jour${jours > 1 ? "s" : ""} — appel au client pas encore validé.
 </p>
 <p>Blessé : <strong>${echapper(`${r.victime_prenom ?? ""} ${r.victime_nom ?? ""}`)}</strong> · ${echapper(r.activite ?? "")} · ${dateHeure(r.survenu_le)}<br/>Blessure : ${texte(r.blessure ?? "—")}</p>
 <p>Une fois le client appelé, ouvrez la déclaration dans ALBA et cliquez sur <strong>« Client appelé »</strong> : les rappels s'arrêtent. Sinon, un nouveau rappel part dans 3 jours.</p>
@@ -90,7 +90,7 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           from: "ALBA by Nikito <noreply@nikito.tech>",
           to: emailsR,
-          subject: `📞 À rappeler · blessé niveau 3 · ${r.parc_nom ?? ""} (${r.numero})`,
+          subject: `📞 À rappeler · blessé niveau ${r.niveau} · ${r.parc_nom ?? ""} (${r.numero})`,
           html: htmlR,
         }),
       });
