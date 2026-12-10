@@ -250,6 +250,11 @@ export function FormulaireBlesse({
               label: (
                 <span>
                   <strong>{n.titre}</strong> — <span className="font-normal">{n.detail}</span>
+                  {n.niveau === 3 && (
+                    <span className="block mt-1.5 mb-0.5 text-[15px] font-extrabold uppercase tracking-wide text-red">
+                      ⚠️ Uniquement si intervention des secouristes
+                    </span>
+                  )}
                 </span>
               ),
             }))}
