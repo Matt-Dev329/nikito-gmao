@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { voitTableauDeBord } from '@/lib/acces';
+
+/** Catalogue de réparation : tous les comptes internes (pas le staff au code PIN ni la consultation arcade) */
+export const ROLES_CATALOGUE_REPARATION = ['direction', 'chef_maintenance', 'admin_it', 'directeur_parc', 'manager_parc', 'technicien'];
 import { useToast } from '@/components/ui/ToastProvider';
 import { cn } from '@/lib/utils';
 
 /**
- * Catalogue de réparation (Ryad uniquement pour l'instant, hors arcade) :
+ * Catalogue de réparation (tous les comptes internes, hors arcade) :
  * fiches écrites par l'IA à partir des tickets résolus et des bons
- * d'intervention, mises à jour chaque semaine, validées ici.
+ * d'intervention, mises à jour chaque semaine.
  */
 
 export interface PieceFiche {
@@ -40,11 +43,6 @@ export interface FicheReparation {
   maj_le: string;
 }
 
-const STATUTS = {
-  a_valider: { label: 'À valider', cls: 'bg-amber/15 text-amber' },
-  valide: { label: 'Validée', cls: 'bg-green/15 text-green' },
-  refuse: { label: 'Refusée', cls: 'bg-red/15 text-red' },
-};
 const CONFIANCE = {
   faible: 'peu de retours',
   moyenne: 'quelques retours',
@@ -66,21 +64,7 @@ export function useFichesReparation(actif = true) {
 const duree = (min: number | null) => (min === null ? null : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`);
 
 /** Une fiche, dépliable (réutilisée sur la page du ticket) */
-export function CarteFiche({ fiche, ouverte, onBasculer, avecDecision = true }: { fiche: FicheReparation; ouverte: boolean; onBasculer: () => void; avecDecision?: boolean }) {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [note, setNote] = useState(fiche.note ?? '');
-  const decider = useMutation({
-    mutationFn: async (statut: FicheReparation['statut']) => {
-      const { error } = await supabase.rpc('decider_fiche_reparation', { p_id: fiche.id, p_statut: statut, p_note: note });
-      if (error) throw error;
-    },
-    onSuccess: (_d, statut) => {
-      qc.invalidateQueries({ queryKey: ['fiches-reparation'] });
-      toast.success(statut === 'valide' ? 'Fiche validée' : statut === 'refuse' ? 'Fiche refusée' : 'Remarque enregistrée');
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
+export function CarteFiche({ fiche, ouverte, onBasculer }: { fiche: FicheReparation; ouverte: boolean; onBasculer: () => void }) {
   const [voirTickets, setVoirTickets] = useState(false);
   const pieces = fiche.pieces.map((p) => (typeof p === 'string' ? { nom: p, reference: null, produit_id: null, photo_url: null } : p));
 
@@ -88,7 +72,6 @@ export function CarteFiche({ fiche, ouverte, onBasculer, avecDecision = true }: 
     <div className="bg-bg-card rounded-xl border border-white/[0.06]">
       <button onClick={onBasculer} className="w-full text-left px-3.5 py-3 flex flex-wrap items-center gap-2">
         <span className="text-[15px] font-semibold flex-1 min-w-[180px]">{fiche.titre}</span>
-        <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-md', STATUTS[fiche.statut].cls)}>{STATUTS[fiche.statut].label}</span>
         <span className="text-[11px] text-dim">
           {fiche.nb_cas} cas · {CONFIANCE[fiche.confiance]}
           {fiche.temps_moyen_min !== null && ` · ~${duree(fiche.temps_moyen_min)}`}
@@ -173,28 +156,6 @@ export function CarteFiche({ fiche, ouverte, onBasculer, avecDecision = true }: 
               )}
             </div>
           )}
-          {avecDecision && (
-            <div className="flex flex-col gap-2 border-t border-white/[0.06] pt-3">
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Ta correction ou remarque (l’IA en tiendra compte à la prochaine mise à jour)…"
-                rows={2}
-                className="w-full bg-bg-deep border border-white/[0.08] rounded-lg p-2.5 text-[13px] outline-none focus:border-nikito-cyan"
-              />
-              <div className="flex flex-wrap gap-2">
-                <button disabled={decider.isPending} onClick={() => decider.mutate('valide')} className="bg-green/15 text-green border border-green/30 rounded-lg px-3 min-h-[38px] text-[12px] font-semibold">
-                  ✓ Valider
-                </button>
-                <button disabled={decider.isPending} onClick={() => decider.mutate('a_valider')} className="border border-white/[0.12] text-dim rounded-lg px-3 min-h-[38px] text-[12px]">
-                  Enregistrer la remarque
-                </button>
-                <button disabled={decider.isPending} onClick={() => decider.mutate('refuse')} className="bg-red/15 text-red border border-red/30 rounded-lg px-3 min-h-[38px] text-[12px] font-semibold">
-                  ✕ Refuser
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>
@@ -203,16 +164,17 @@ export function CarteFiche({ fiche, ouverte, onBasculer, avecDecision = true }: 
 
 export function PageCatalogueReparation() {
   const { utilisateur } = useAuth();
-  if (!voitTableauDeBord(utilisateur)) return <Navigate to="/gmao/operations" replace />;
+  if (utilisateur && !ROLES_CATALOGUE_REPARATION.includes(utilisateur.role_code)) return <Navigate to="/gmao/operations" replace />;
   return <ContenuCatalogue />;
 }
 
 function ContenuCatalogue() {
+  const { utilisateur } = useAuth();
+  const proprietaire = voitTableauDeBord(utilisateur);
   const { data, isLoading, error } = useFichesReparation();
   const qc = useQueryClient();
   const toast = useToast();
   const [activite, setActivite] = useState('toutes');
-  const [statut, setStatut] = useState('tous');
   const [recherche, setRecherche] = useState('');
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [maj, setMaj] = useState<string | null>(null);
@@ -223,11 +185,9 @@ function ContenuCatalogue() {
     return (data ?? []).filter(
       (f) =>
         (activite === 'toutes' || (f.activite ?? 'Autre') === activite) &&
-        (statut === 'tous' || f.statut === statut) &&
         (!q || [f.titre, f.probleme, ...f.causes, ...f.etapes, ...f.pieces].join(' ').toLowerCase().includes(q))
     );
-  }, [data, activite, statut, recherche]);
-  const aValider = (data ?? []).filter((f) => f.statut === 'a_valider').length;
+  }, [data, activite, recherche]);
 
   // « Mettre à jour » : traite un type d'équipement à la fois tant qu'il y a de nouveaux cas
   const mettreAJour = async () => {
@@ -261,25 +221,20 @@ function ContenuCatalogue() {
         <div className="flex-1 min-w-[240px]">
           <h1 className="text-xl font-semibold">📘 Catalogue de réparation</h1>
           <p className="text-[13px] text-dim mt-0.5">
-            Fiches écrites par l’IA à partir des réparations faites dans ALBA (hors arcade), mises à jour chaque semaine. Visible par toi seul.
-            {aValider > 0 && <span className="text-amber"> {aValider} fiche{aValider > 1 ? 's' : ''} à valider.</span>}
+            Comment réparer, étape par étape : fiches tirées des réparations faites dans ALBA (hors arcade), mises à jour chaque semaine.
           </p>
         </div>
+        {proprietaire && (
         <button onClick={mettreAJour} disabled={!!maj} className="bg-gradient-cta text-text px-4 rounded-[10px] text-[12px] font-bold min-h-[40px] disabled:opacity-60">
           {maj ?? 'Mettre à jour maintenant'}
         </button>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
         <select value={activite} onChange={(e) => setActivite(e.target.value)} className={champ}>
           <option value="toutes">Toutes les activités</option>
           {activites.map((a) => <option key={a} value={a}>{a}</option>)}
-        </select>
-        <select value={statut} onChange={(e) => setStatut(e.target.value)} className={champ}>
-          <option value="tous">Tous les statuts</option>
-          <option value="a_valider">À valider</option>
-          <option value="valide">Validées</option>
-          <option value="refuse">Refusées</option>
         </select>
         <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un problème, une pièce…" className={cn(champ, 'flex-1 min-w-[180px]')} />
       </div>
@@ -307,16 +262,16 @@ function ContenuCatalogue() {
 /** Sur la page d'un ticket : fiches du même type d'équipement (Ryad uniquement pour l'instant) */
 export function FichesPourTicket({ categorieId }: { categorieId: string | null | undefined }) {
   const { utilisateur } = useAuth();
-  const visible = voitTableauDeBord(utilisateur) && !!categorieId;
+  const visible = !!utilisateur && ROLES_CATALOGUE_REPARATION.includes(utilisateur.role_code) && !!categorieId;
   const { data } = useFichesReparation(visible);
   const [ouverte, setOuverte] = useState<string | null>(null);
-  const fiches = (data ?? []).filter((f) => f.categorie_id === categorieId && f.statut !== 'refuse');
+  const fiches = (data ?? []).filter((f) => f.categorie_id === categorieId);
   if (!visible || fiches.length === 0) return null;
   return (
     <div className="my-3 flex flex-col gap-2">
       <div className="text-[12px] font-semibold text-nikito-cyan uppercase tracking-wider">📘 Catalogue de réparation · {fiches.length} fiche{fiches.length > 1 ? 's' : ''}</div>
       {fiches.map((f) => (
-        <CarteFiche key={f.id} fiche={f} ouverte={ouverte === f.id} onBasculer={() => setOuverte(ouverte === f.id ? null : f.id)} avecDecision={false} />
+        <CarteFiche key={f.id} fiche={f} ouverte={ouverte === f.id} onBasculer={() => setOuverte(ouverte === f.id ? null : f.id)} />
       ))}
     </div>
   );

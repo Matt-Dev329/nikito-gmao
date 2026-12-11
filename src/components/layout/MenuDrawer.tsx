@@ -16,7 +16,7 @@ interface MenuDrawerProps {
 const menuItems: { to: string; label: string; icon: string; roles?: string[]; proprietaireSeul?: boolean }[] = [
   { to: '/gmao', label: 'Tableau de bord', icon: '📊', proprietaireSeul: true },
   { to: '/gmao/stats', label: 'Stats', icon: '📈', proprietaireSeul: true },
-  { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', icon: '📘', proprietaireSeul: true },
+  { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', icon: '📘', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
   { to: '/tech/controles', label: 'Contrôles', icon: '✅' },
   { to: '/gmao/historique-tickets', label: 'Historique des tickets', icon: '🗂️', roles: ROLES_HISTORIQUES },
   { to: '/gmao/historique-commandes', label: 'Historique des commandes', icon: '📦', roles: ROLES_HISTORIQUE_COMMANDES },
