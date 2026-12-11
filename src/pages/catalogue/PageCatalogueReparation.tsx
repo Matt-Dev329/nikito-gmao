@@ -13,6 +13,13 @@ import { cn } from '@/lib/utils';
  * d'intervention, mises à jour chaque semaine, validées ici.
  */
 
+export interface PieceFiche {
+  nom: string;
+  reference: string | null;
+  produit_id: string | null;
+  photo_url?: string | null;
+}
+
 export interface FicheReparation {
   id: string;
   categorie_id: string;
@@ -21,7 +28,8 @@ export interface FicheReparation {
   probleme: string;
   causes: string[];
   etapes: string[];
-  pieces: string[];
+  /** Pièces : objets du catalogue (nom, référence, photo) ; anciennes fiches : texte */
+  pieces: (string | PieceFiche)[];
   pieges: string[];
   temps_moyen_min: number | null;
   nb_cas: number;
@@ -73,22 +81,13 @@ export function CarteFiche({ fiche, ouverte, onBasculer, avecDecision = true }: 
     },
     onError: (e) => toast.error((e as Error).message),
   });
-  const liste = (titre: string, items: string[], ordonnee = false, couleur = 'text-nikito-cyan') =>
-    items.length > 0 && (
-      <div>
-        <div className={cn('text-[11px] uppercase tracking-wider font-bold mb-1', couleur)}>{titre}</div>
-        {ordonnee ? (
-          <ol className="list-decimal pl-5 text-[13px] flex flex-col gap-1">{items.map((t, i) => <li key={i}>{t}</li>)}</ol>
-        ) : (
-          <ul className="list-disc pl-5 text-[13px] flex flex-col gap-1">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
-        )}
-      </div>
-    );
+  const [voirTickets, setVoirTickets] = useState(false);
+  const pieces = fiche.pieces.map((p) => (typeof p === 'string' ? { nom: p, reference: null, produit_id: null, photo_url: null } : p));
 
   return (
     <div className="bg-bg-card rounded-xl border border-white/[0.06]">
       <button onClick={onBasculer} className="w-full text-left px-3.5 py-3 flex flex-wrap items-center gap-2">
-        <span className="text-[14px] font-semibold flex-1 min-w-[180px]">{fiche.titre}</span>
+        <span className="text-[15px] font-semibold flex-1 min-w-[180px]">{fiche.titre}</span>
         <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-md', STATUTS[fiche.statut].cls)}>{STATUTS[fiche.statut].label}</span>
         <span className="text-[11px] text-dim">
           {fiche.nb_cas} cas · {CONFIANCE[fiche.confiance]}
@@ -96,21 +95,82 @@ export function CarteFiche({ fiche, ouverte, onBasculer, avecDecision = true }: 
         </span>
       </button>
       {ouverte && (
-        <div className="px-3.5 pb-3.5 flex flex-col gap-3 border-t border-white/[0.06] pt-3">
-          <p className="text-[13px] text-dim">{fiche.probleme}</p>
-          {liste('Causes les plus fréquentes', fiche.causes)}
-          {liste('Étapes de réparation', fiche.etapes, true, 'text-green')}
-          {liste('Pièces souvent utilisées', fiche.pieces, false, 'text-nikito-violet')}
-          {liste('Pièges à éviter', fiche.pieges, false, 'text-amber')}
+        <div className="px-3.5 pb-3.5 flex flex-col gap-3.5 border-t border-white/[0.06] pt-3">
+          <p className="text-[14px]">{fiche.probleme}</p>
+
+          {fiche.causes.length > 0 && (
+            <div>
+              <div className="text-[12px] font-bold text-nikito-cyan mb-1.5">🔍 À vérifier d’abord</div>
+              <div className="flex flex-wrap gap-1.5">
+                {fiche.causes.map((c, i) => (
+                  <span key={i} className="text-[13px] bg-nikito-cyan/10 border border-nikito-cyan/25 rounded-lg px-2.5 py-1">
+                    {i + 1}. {c}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {fiche.etapes.length > 0 && (
+            <div>
+              <div className="text-[12px] font-bold text-green mb-1.5">🔧 Réparer</div>
+              <ol className="flex flex-col gap-1.5">
+                {fiche.etapes.map((e, i) => (
+                  <li key={i} className="flex gap-2.5 items-start text-[14px]">
+                    <span className="shrink-0 w-6 h-6 rounded-full bg-green/15 text-green text-[12px] font-bold flex items-center justify-center">{i + 1}</span>
+                    <span className="pt-0.5">{e}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {pieces.length > 0 && (
+            <div>
+              <div className="text-[12px] font-bold text-nikito-violet mb-1.5">🧩 Pièces</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {pieces.map((p, i) => (
+                  <div key={i} className="flex items-center gap-2.5 bg-bg-deep rounded-lg p-2">
+                    {p.photo_url ? (
+                      <img src={p.photo_url} alt="" className="w-12 h-12 rounded-md object-contain bg-white shrink-0" loading="lazy" />
+                    ) : (
+                      <span className="w-12 h-12 rounded-md bg-white/[0.04] flex items-center justify-center text-[18px] shrink-0">🧩</span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-medium">{p.nom}</div>
+                      {p.reference && <div className="text-[11px] text-dim font-mono">Réf. {p.reference}</div>}
+                      {p.produit_id && <div className="text-[11px] text-nikito-cyan">Dans le catalogue de commande</div>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {fiche.pieges.length > 0 && (
+            <div className="bg-amber/[0.08] border border-amber/30 rounded-lg px-3 py-2">
+              <div className="text-[12px] font-bold text-amber mb-1">⚠️ Attention</div>
+              {fiche.pieges.map((t, i) => (
+                <div key={i} className="text-[13px]">{t}</div>
+              ))}
+            </div>
+          )}
+
           {fiche.tickets.length > 0 && (
             <div className="text-[12px] text-dim">
-              Basée sur :{' '}
-              {fiche.tickets.map((t, i) => (
-                <span key={t}>
-                  {i > 0 && ', '}
-                  {t.startsWith('BT-') ? <Link to={`/gmao/operations/${t}`} className="text-nikito-cyan underline">{t}</Link> : t}
-                </span>
-              ))}
+              <button onClick={() => setVoirTickets(!voirTickets)} className="underline">
+                Basée sur {fiche.tickets.length} réparation{fiche.tickets.length > 1 ? 's' : ''}
+              </button>
+              {voirTickets && (
+                <div className="mt-1">
+                  {fiche.tickets.map((t, i) => (
+                    <span key={t}>
+                      {i > 0 && ', '}
+                      {t.startsWith('BT-') ? <Link to={`/gmao/operations/${t}`} className="text-nikito-cyan underline">{t}</Link> : t}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           {avecDecision && (
