@@ -252,6 +252,7 @@ const iconMap: Record<string, (props: { className?: string }) => JSX.Element> = 
   "Bons d'intervention": IconRapports,
   'Plans': IconPlans,
   'Manuels': IconManuels,
+  'Catalogue de réparation': IconManuels,
   'Rapports prestataires': IconManuels,
   'Analyses prestataires': IconRapports,
   'Contrats prestataires': IconManuels,

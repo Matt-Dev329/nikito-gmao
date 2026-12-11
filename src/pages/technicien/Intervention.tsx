@@ -33,6 +33,7 @@ import { PanneauIntervenantExterieur } from '@/components/tickets/PanneauInterve
 import { PanneauAttentePiece } from '@/components/tickets/PanneauAttentePiece';
 import { PhotosTicket } from '@/components/tickets/PhotosTicket';
 import { HistoriqueTicket } from '@/components/tickets/HistoriqueTicket';
+import { FichesPourTicket } from '@/pages/catalogue/PageCatalogueReparation';
 import { estErreurReseau, mettreActionEnFile } from '@/lib/horsLigne/file';
 import { exportInterventionPDF } from './exportInterventionPDF';
 import { formatChrono, cn, estCheminVideo } from '@/lib/utils';
@@ -769,6 +770,7 @@ export function Intervention() {
         {lectureSeule && <SuiviLectureSeule incident={incident as Record<string, unknown>} intervention={latestIntervention} />}
 
         <HistoriqueTicket incidentId={incident.id as string} />
+        <FichesPourTicket categorieId={equip?.categorie_id as string | undefined} />
 
         <NotesPartagees type="ticket" objetId={incident.id as string} />
 
