@@ -28,8 +28,8 @@ export default {
 
         // Texte
         text: '#F7F8FB',
-        dim: '#A7B0C2',
-        faint: '#687386',
+        dim: '#C3CAD8',
+        faint: '#8C96AA',
       },
       fontFamily: {
         sans: ['-apple-system', 'Segoe UI', 'system-ui', 'sans-serif'],

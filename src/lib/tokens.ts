@@ -19,8 +19,8 @@ export const colors = {
   green: '#4DD09E',
 
   text: '#FFFFFF',
-  dim: '#A8A8C8',
-  faint: '#6E6E96',
+  dim: '#C3CAD8',
+  faint: '#8C96AA',
 } as const;
 
 export const criticite = {
