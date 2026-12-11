@@ -15,7 +15,7 @@ export function FondAnime() {
         className="w-full h-full object-cover"
       />
       {/* Voile sombre : le visuel reste visible mais les textes posés dessus se lisent bien */}
-      <div className="absolute inset-0 bg-fond-nuit-haut/70" />
+      <div className="absolute inset-0 bg-fond-nuit-haut/[0.82]" />
     </div>
   );
 }
