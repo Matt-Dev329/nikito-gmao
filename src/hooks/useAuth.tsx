@@ -18,6 +18,8 @@ export interface UtilisateurMetier {
   profil_technicien?: string | null;
   /** Droit de lecture seule des demandes prestataires de ses parcs (accordé au cas par cas) */
   lecture_demandes_prestataires?: boolean;
+  /** Onglet Stats ouvert à ce compte (en plus de Ryad) */
+  acces_stats?: boolean;
   consentement_gps: boolean;
   tour_vu: boolean;
   /** Déconnexion automatique après N minutes d'inactivité (null : jamais) */
@@ -101,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase
       .from('utilisateurs')
       .select(
-        `id, email, nom, prenom, trigramme, consentement_gps, tour_vu, peut_intervenir, profil_technicien, deconnexion_inactivite_min, lecture_demandes_prestataires,
+        `id, email, nom, prenom, trigramme, consentement_gps, tour_vu, peut_intervenir, profil_technicien, deconnexion_inactivite_min, lecture_demandes_prestataires, acces_stats,
          roles!inner(code),
          parcs_utilisateurs(parc_id, est_manager)`
       )
@@ -129,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             peut_intervenir: (d.peut_intervenir as boolean) ?? false,
             profil_technicien: (d.profil_technicien as string | null) ?? null,
             lecture_demandes_prestataires: (d.lecture_demandes_prestataires as boolean | null) ?? false,
+            acces_stats: (d.acces_stats as boolean | null) ?? false,
             deconnexion_inactivite_min: (d.deconnexion_inactivite_min as number | null) ?? null,
           });
         }

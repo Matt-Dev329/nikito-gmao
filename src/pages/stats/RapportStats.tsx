@@ -130,7 +130,7 @@ export function RapportStats({ jours, parc }: { jours: number; parc: string }) {
             {crErreur && <div className="text-red text-[12px] mt-2">{crErreur}</div>}
             {!cr && !crEnCours && !crErreur && (
               <div className="text-[12px] text-dim mt-2">
-                Analyse des chiffres de la période et du parc choisis, écrite par l’IA (environ 30 secondes). Tu le reçois aussi par mail chaque lundi matin.
+                Analyse des chiffres de la période et du parc choisis, écrite par l’IA (environ 30 secondes).
               </div>
             )}
             {cr && (

@@ -32,7 +32,7 @@ globalThis.fetch = (entree: Request | URL | string, init?: RequestInit) => {
  * Rapport Stats (Ryad uniquement) : chiffres (stats_rapport, stats_equipe) +
  * compte rendu écrit par Claude.
  * - POST { mode: "direct", jours?, parc? } : appelé depuis l'onglet Stats
- *   (jeton de Ryad, contrôlé par acces_tableau_de_bord) → { rapport, equipe, compte_rendu }.
+ *   (jeton de Ryad ou d'un compte autorisé aux Stats, contrôlé par acces_stats) → { rapport, equipe, compte_rendu }.
  * - POST { mode: "mail" } : appelé le lundi matin par pg_cron → mail à Ryad
  *   (semaine écoulée + tendance sur 8 semaines), une seule fois par semaine.
  */
@@ -227,7 +227,7 @@ Deno.serve(async (req: Request) => {
     const db = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${jeton}` } } });
     const { data: auth } = await db.auth.getUser(jeton);
     if (!auth?.user) return repondre({ success: false, error: "Non authentifié" }, 401);
-    const { data: autorise } = await db.rpc("acces_tableau_de_bord");
+    const { data: autorise } = await db.rpc("acces_stats");
     if (autorise !== true) return repondre({ success: false, error: "Accès refusé" }, 403);
 
     const jours = Math.min(365, Math.max(7, Number(corps.jours) || 30));

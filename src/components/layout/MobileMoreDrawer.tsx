@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { getNavIcon } from './NavIcons';
 import type { RoleUtilisateur } from '@/types/database';
 import { useAccesCommandes } from '@/hooks/queries/useCommandes';
-import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, rolesSimulables, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, rolesSimulables, voitStats, voitTableauDeBord } from '@/lib/acces';
 import { useAuth } from '@/hooks/useAuth';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { ViewAsSelector } from './ViewAsSelector';
@@ -29,10 +29,11 @@ interface DrawerItem {
   accesCommandes?: boolean;
   /** Réservé au propriétaire du tableau de bord (Ryad), cf voitTableauDeBord */
   proprietaireSeul?: boolean;
+  statsSeul?: boolean;
 }
 
 const pilotageItems: DrawerItem[] = [
-  { to: '/gmao/stats', label: 'Stats', iconLabel: 'Tableau de bord', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'admin_it'], proprietaireSeul: true },
+  { to: '/gmao/stats', label: 'Stats', iconLabel: 'Tableau de bord', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], statsSeul: true },
   { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', iconLabel: 'Manuels', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
   { to: '/gmao/mon-parc', label: 'Mon parc', iconLabel: 'Mon parc', roles: ['manager_parc'] },
   { to: '/gmao/historique-tickets', label: 'Historique des tickets', iconLabel: 'Historique des tickets', roles: ROLES_HISTORIQUES },
@@ -147,7 +148,8 @@ export function MobileMoreDrawer({ open, onClose, roleCode, onSignOut }: MobileM
             (!!it.gestionnaireCommandes && estGestionnaire) ||
             (it.to === '/gmao/demandes-prestataires' && !!utilisateur?.lecture_demandes_prestataires) ||
             (it.to === '/gmao/catalogue-karting' && karting)) &&
-        (!it.proprietaireSeul || voitTableauDeBord(utilisateur))
+        (!it.proprietaireSeul || voitTableauDeBord(utilisateur)) &&
+        (!it.statsSeul || voitStats(utilisateur))
     );
 
   const visiblePilotage = filterByRole(pilotageItems);

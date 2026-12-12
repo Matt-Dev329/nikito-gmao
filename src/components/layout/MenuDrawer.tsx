@@ -6,16 +6,16 @@ import { useAuth } from '@/hooks/useAuth';
 import { ViewAsSelector } from './ViewAsSelector';
 import { useTechnicienKartingEffectif } from '@/hooks/useViewAs';
 import { ROLES_BLESSES } from '@/lib/blesses';
-import { ROLES_PILOTAGE, ROLES_BONS_LECTURE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, aAcces, cheminOuvertTechnicienKarting, rolesSimulables, voitDemandesPrestataires, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_PILOTAGE, ROLES_BONS_LECTURE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, aAcces, cheminOuvertTechnicienKarting, rolesSimulables, voitDemandesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
 
 interface MenuDrawerProps {
   open: boolean;
   onClose: () => void;
 }
 
-const menuItems: { to: string; label: string; icon: string; roles?: string[]; proprietaireSeul?: boolean }[] = [
+const menuItems: { to: string; label: string; icon: string; roles?: string[]; proprietaireSeul?: boolean; statsSeul?: boolean }[] = [
   { to: '/gmao', label: 'Tableau de bord', icon: '📊', proprietaireSeul: true },
-  { to: '/gmao/stats', label: 'Stats', icon: '📈', proprietaireSeul: true },
+  { to: '/gmao/stats', label: 'Stats', icon: '📈', statsSeul: true },
   { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', icon: '📘', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
   { to: '/tech/controles', label: 'Contrôles', icon: '✅' },
   { to: '/gmao/historique-tickets', label: 'Historique des tickets', icon: '🗂️', roles: ROLES_HISTORIQUES },
@@ -97,7 +97,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
 
         <nav className="flex-1 p-3 flex flex-col gap-1">
           {menuItems
-            .filter((item) => (!karting || cheminOuvertTechnicienKarting(item.to)) && (!item.roles || aAcces(utilisateur, item.roles) || (item.to === '/tech/demandes-prestataires' && voitDemandesPrestataires(utilisateur)) || (item.to === '/gmao/catalogue-karting' && karting)) && (!item.proprietaireSeul || voitTableauDeBord(utilisateur)))
+            .filter((item) => (!karting || cheminOuvertTechnicienKarting(item.to)) && (!item.roles || aAcces(utilisateur, item.roles) || (item.to === '/tech/demandes-prestataires' && voitDemandesPrestataires(utilisateur)) || (item.to === '/gmao/catalogue-karting' && karting)) && (!item.proprietaireSeul || voitTableauDeBord(utilisateur)) && (!item.statsSeul || voitStats(utilisateur)))
             .map((item) => (
             <button
               key={item.to}

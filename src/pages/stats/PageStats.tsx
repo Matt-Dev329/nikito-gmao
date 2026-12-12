@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
-import { voitTableauDeBord } from '@/lib/acces';
+import { voitStats } from '@/lib/acces';
 import { roleLabels } from '@/lib/tokens';
 import { cn } from '@/lib/utils';
 import { FichePersonne, type PersonneStat } from './FichePersonne';
@@ -87,7 +87,7 @@ function depuis(iso: string | null): string {
 
 export function PageStats() {
   const { utilisateur } = useAuth();
-  if (!voitTableauDeBord(utilisateur)) return <Navigate to="/gmao/operations" replace />;
+  if (!voitStats(utilisateur)) return <Navigate to="/gmao/operations" replace />;
   return <ContenuStats />;
 }
 
@@ -212,7 +212,7 @@ function ContenuStats() {
       <div>
         <h1 className="text-xl font-semibold">Stats</h1>
         <p className="text-[13px] text-dim mt-0.5">
-          Blessés et activité de chaque compte : tickets, réparations, contrôles, bons, blessés et connexions. Visible par toi seul.
+          Blessés et activité de chaque compte : tickets, réparations, contrôles, bons, blessés et connexions. Accès réservé.
         </p>
       </div>
 

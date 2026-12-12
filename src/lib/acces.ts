@@ -54,6 +54,11 @@ export function voitTableauDeBord(u: { email?: string | null } | null | undefine
   return (u?.email ?? '').trim().toLowerCase() === EMAIL_TABLEAU_DE_BORD;
 }
 
+/** Onglet Stats : Ryad + comptes autorisés (utilisateurs.acces_stats, même règle en base : acces_stats) */
+export function voitStats(u: { email?: string | null; acces_stats?: boolean } | null | undefined): boolean {
+  return voitTableauDeBord(u) || u?.acces_stats === true;
+}
+
 /**
  * Historique des tickets : chef d'équipe, direction, admin IT, directeurs de
  * parc et managers (chacun ses parcs, en lecture, cf RLS incidents).
