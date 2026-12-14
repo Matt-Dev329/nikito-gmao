@@ -658,8 +658,11 @@ function FormulaireBon({ onFini }: { onFini: () => void }) {
       onFini();
       try {
         const pdf = await exportBonPDF(bon);
-        // Bon d'urgence : envoyé au parc (directeurs, managers, chef d'équipe, direction) avec le PDF
-        if (bon.est_urgence) await envoyerBonAuParc(bon, pdf, toast);
+        // Bon normal ou d'urgence : envoyé automatiquement au parc avec le PDF dès la validation
+        // (pas en mode formation, ni sans parc)
+        if (bon.parc_id && !estFormation) {
+          if (await envoyerBonAuParc(bon, pdf, toast)) qc.invalidateQueries({ queryKey: ['bons-intervention'] });
+        }
       } catch {
         // le PDF reste téléchargeable depuis la liste
       }
@@ -686,8 +689,7 @@ function FormulaireBon({ onFini }: { onFini: () => void }) {
       </div>
       {urgence && (
         <div className="text-[12px] text-dim -mt-1">
-          Même bon qu’un bon normal, marqué urgence, avec l’heure de la panne et la fin d’intervention (durée calculée). À
-          l’enregistrement, il est aussi envoyé au parc par mail (directeurs, managers, chef d’équipe, direction) avec le PDF.
+          Même bon qu’un bon normal, marqué urgence, avec l’heure de la panne et la fin d’intervention (durée calculée).
         </div>
       )}
       {repris && (
@@ -845,7 +847,7 @@ function FormulaireBon({ onFini }: { onFini: () => void }) {
           disabled={enregistrer.isPending}
           className={cn('bg-gradient-cta text-text px-5 rounded-[10px] text-[13px] font-bold min-h-[44px]', enregistrer.isPending && 'opacity-40')}
         >
-          {enregistrer.isPending ? 'Enregistrement…' : 'Enregistrer et signer'}
+          {enregistrer.isPending ? 'Enregistrement…' : estFormation ? 'Enregistrer et signer' : 'Valider et envoyer au parc'}
         </button>
       </div>
     </div>
