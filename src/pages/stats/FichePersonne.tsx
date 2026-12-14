@@ -131,6 +131,7 @@ export function FichePersonne({ personne, jours, onFermer }: { personne: Personn
   const [onglet, setOnglet] = useState<Onglet>('tickets_clotures');
   const { data, isLoading, error } = useQuery({
     queryKey: ['stats-detail', personne.utilisateur_id, jours],
+    refetchInterval: 10_000, // Stats à jour : actualisées toutes les 10 secondes
     queryFn: async () => {
       const { data, error } = await supabase.rpc('stats_detail_personne', {
         p_utilisateur_id: personne.utilisateur_id,

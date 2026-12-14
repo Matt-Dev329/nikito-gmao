@@ -72,6 +72,7 @@ export function RapportStats({ jours, parc }: { jours: number; parc: string }) {
   const [ouvert, setOuvert] = useState(true);
   const { data, isLoading, error } = useQuery({
     queryKey: ['stats-rapport', jours, parc],
+    refetchInterval: 10_000, // Stats à jour : actualisées toutes les 10 secondes
     queryFn: async () => {
       const { data, error } = await supabase.rpc('stats_rapport', {
         p_depuis: new Date(Date.now() - Math.max(jours, 56) * 86_400_000).toISOString(),

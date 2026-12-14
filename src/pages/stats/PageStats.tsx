@@ -101,8 +101,9 @@ function ContenuStats() {
   const [ouverte, setOuverte] = useState<PersonneStat | null>(null);
 
   const jours = PERIODES.find((p) => p.code === periode)?.jours ?? 30;
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, dataUpdatedAt } = useQuery({
     queryKey: ['stats-equipe', jours],
+    refetchInterval: 10_000, // Stats à jour : actualisées toutes les 10 secondes
     queryFn: async () => {
       const { data, error } = await supabase.rpc('stats_equipe', {
         p_depuis: new Date(Date.now() - jours * 86_400_000).toISOString(),
@@ -114,6 +115,7 @@ function ContenuStats() {
 
   const blessesQ = useQuery({
     queryKey: ['stats-blesses', jours],
+    refetchInterval: 10_000, // Stats à jour : actualisées toutes les 10 secondes
     queryFn: async () => {
       const { data, error } = await supabase.rpc('stats_blesses', {
         p_depuis: new Date(Date.now() - jours * 86_400_000).toISOString(),
@@ -213,6 +215,11 @@ function ContenuStats() {
         <h1 className="text-xl font-semibold">Stats</h1>
         <p className="text-[13px] text-dim mt-0.5">
           Blessés et activité de chaque compte : tickets, réparations, contrôles, bons, blessés et connexions. Accès réservé.
+          {dataUpdatedAt > 0 && (
+            <span className="ml-2 text-[11px] text-nikito-cyan">
+              ● En direct · actualisé à {new Date(dataUpdatedAt).toLocaleTimeString('fr-FR')}
+            </span>
+          )}
         </p>
       </div>
 
