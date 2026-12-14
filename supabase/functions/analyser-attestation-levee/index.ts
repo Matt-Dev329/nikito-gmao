@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
     const appelant = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: `Bearer ${jeton}` } },
     });
-    const { data: autorise } = await appelant.rpc("acces_pilotage_parc", { p_parc: doc.parc_id });
+    const { data: autorise } = await appelant.rpc("acces_rapports_prestataires", { p_parc: doc.parc_id });
     if (autorise !== true) return repondre({ success: false, error: "Accès refusé" }, 403);
 
     const [{ data: analyse }, { data: levees }] = await Promise.all([
