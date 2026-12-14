@@ -220,11 +220,22 @@ export function AcceptationInvitation() {
             },
           });
           if (compteError || !compte?.success) {
-            const detail = String(compte?.error ?? '');
+            // En cas d'erreur HTTP, le détail est dans la réponse de la fonction (data est vide)
+            let detail = String(compte?.error ?? '');
+            if (!detail && compteError) {
+              try {
+                const corps = await (compteError as { context?: Response }).context?.json();
+                detail = String(corps?.error ?? '');
+              } catch {
+                // réponse illisible : message générique
+              }
+            }
             throw new Error(
-              /password/i.test(detail)
-                ? 'Mot de passe refusé : il faut au moins 8 caractères avec une minuscule, une majuscule, un chiffre et un caractère spécial.'
-                : detail || 'Impossible de créer le compte. Réessayez ou contactez votre responsable.'
+              /weak|easy to guess|pwned|leaked/i.test(detail)
+                ? 'Mot de passe refusé : il est trop connu (déjà vu dans des fuites de données). Choisissez-en un autre, plus personnel.'
+                : /password/i.test(detail)
+                  ? 'Mot de passe refusé : il faut au moins 8 caractères avec une minuscule, une majuscule, un chiffre et un caractère spécial.'
+                  : detail || 'Impossible de créer le compte. Réessayez ou contactez votre responsable.'
             );
           }
           const { data: connexion, error: connexionError } = await supabase.auth.signInWithPassword({
