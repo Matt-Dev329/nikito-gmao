@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ViewAsSelector } from './ViewAsSelector';
 import { useTechnicienKartingEffectif } from '@/hooks/useViewAs';
 import { ROLES_BLESSES } from '@/lib/blesses';
-import { ROLES_PILOTAGE, ROLES_BONS_LECTURE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, aAcces, cheminOuvertTechnicienKarting, rolesSimulables, voitDemandesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_PILOTAGE, ROLES_BONS_LECTURE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, aAcces, cheminOuvertTechnicienKarting, rolesSimulables, voitDemandesPrestataires, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
 
 interface MenuDrawerProps {
   open: boolean;
@@ -97,7 +97,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
 
         <nav className="flex-1 p-3 flex flex-col gap-1">
           {menuItems
-            .filter((item) => (!karting || cheminOuvertTechnicienKarting(item.to)) && (!item.roles || aAcces(utilisateur, item.roles) || (item.to === '/tech/demandes-prestataires' && voitDemandesPrestataires(utilisateur)) || (item.to === '/gmao/catalogue-karting' && karting)) && (!item.proprietaireSeul || voitTableauDeBord(utilisateur)) && (!item.statsSeul || voitStats(utilisateur)))
+            .filter((item) => (!karting || cheminOuvertTechnicienKarting(item.to)) && (!item.roles || aAcces(utilisateur, item.roles) || (item.to === '/tech/demandes-prestataires' && voitDemandesPrestataires(utilisateur)) || (item.to === '/gmao/catalogue-karting' && karting) || (item.to === '/tech/analyses-prestataires' && voitAnalysesPrestataires(utilisateur))) && (!item.proprietaireSeul || voitTableauDeBord(utilisateur)) && (!item.statsSeul || voitStats(utilisateur)))
             .map((item) => (
             <button
               key={item.to}

@@ -15,6 +15,16 @@ export function estTechnicienArcade(u: { role_code: string; profil_technicien?: 
   return u?.role_code === 'technicien' && u.profil_technicien === 'arcade';
 }
 
+/**
+ * Analyses prestataires (rapports de contrôle, levée des défauts) : pilotage, plus les techniciens
+ * Nikito / polyvalents pour leurs parcs (pas arcade ni karting ; même règle en base : acces_rapports_prestataires).
+ */
+export function voitAnalysesPrestataires(u: { role_code: string; profil_technicien?: string | null } | null | undefined): boolean {
+  if (!u) return false;
+  if (u.role_code === 'technicien') return !['arcade', 'karting'].includes(u.profil_technicien ?? 'polyvalent');
+  return aAcces(u as Parameters<typeof aAcces>[0], ROLES_PILOTAGE);
+}
+
 export function peutEntrerStock(role: RoleUtilisateur | undefined, estGestionnaireCommandes: boolean): boolean {
   return estGestionnaireCommandes || (!!role && ROLES_ENTREE_STOCK.includes(role));
 }

@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Pill } from '@/components/ui/Pill';
 import { envoyerFichier, recollerDocument } from '@/lib/envoiGrosFichier';
-import { ROLES_PILOTAGE, aAcces } from '@/lib/acces';
+import { voitAnalysesPrestataires } from '@/lib/acces';
 import { useFiltreParc } from '@/hooks/useParcCourant';
 
 interface PointConforme {
@@ -122,7 +122,7 @@ function useAnalyses() {
 /** Synthèse des rapports prestataires : points conformes / non conformes et renouvellements. */
 export function PageAnalysesPrestataires() {
   const { utilisateur } = useAuth();
-  if (utilisateur && !aAcces(utilisateur, ROLES_PILOTAGE)) return <Navigate to="/" replace />;
+  if (utilisateur && !voitAnalysesPrestataires(utilisateur)) return <Navigate to="/" replace />;
   return <ContenuAnalyses />;
 }
 
@@ -369,6 +369,9 @@ function CarteAnalyse({
   const [relance, setRelance] = useState(false);
   const [leverOuvert, setLeverOuvert] = useState(false);
   const { data: ticketsDefauts } = useTicketsDefauts();
+  // Techniciens : consultation et levée des défauts seulement (pas d'annulation ni de nouvelle analyse)
+  const { utilisateur: moi } = useAuth();
+  const pilotage = !!moi && moi.role_code !== 'technicien';
   const a = analyseDe(r);
   const ouverts = defautsOuverts(r);
   const echeance = echeanceDe(r);
@@ -525,9 +528,11 @@ function CarteAnalyse({
                                   📎 {levee.attestation_nom || 'Attestation'}
                                 </button>
                               )}
-                              <button onClick={() => annulerLevee(levee)} className="text-dim underline min-h-[32px]">
-                                Annuler
-                              </button>
+                              {pilotage && (
+                                <button onClick={() => annulerLevee(levee)} className="text-dim underline min-h-[32px]">
+                                  Annuler
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <>
@@ -582,6 +587,7 @@ function CarteAnalyse({
                 📎 Lever les défauts
               </button>
             )}
+            {pilotage && (
             <button
               onClick={relancer}
               disabled={relance || a?.statut === 'en_cours'}
@@ -589,6 +595,7 @@ function CarteAnalyse({
             >
               {relance ? 'Analyse…' : a ? 'Relancer l’analyse' : 'Analyser'}
             </button>
+            )}
           </div>
         </div>
       )}
@@ -629,6 +636,7 @@ function BoutonTicketDefaut({
 }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const { utilisateur: moi } = useAuth();
   const [enCours, setEnCours] = useState(false);
   if (ticket) {
     const ferme = ticket.statut === 'resolu' || ticket.statut === 'ferme';
@@ -638,6 +646,8 @@ function BoutonTicketDefaut({
       </Link>
     );
   }
+  // Création de ticket depuis un défaut : pilotage seulement (techniciens : consultation)
+  if (moi?.role_code === 'technicien') return null;
   const creer = async () => {
     setEnCours(true);
     const { data, error } = await supabase.rpc('creer_ticket_depuis_defaut', { p_document_id: documentId, p_intitule: intitule });
