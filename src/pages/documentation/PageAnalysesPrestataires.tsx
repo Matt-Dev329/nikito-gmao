@@ -370,6 +370,7 @@ function CarteAnalyse({
   const [ouvert, setOuvert] = useState(false);
   const [relance, setRelance] = useState(false);
   const [leverOuvert, setLeverOuvert] = useState(false);
+  const [demandeOuverte, setDemandeOuverte] = useState(false);
   const { data: ticketsDefauts } = useTicketsDefauts();
   // Techniciens : consultation et levée des défauts seulement (pas d'annulation ni de nouvelle analyse)
   const { utilisateur: moi } = useAuth();
@@ -655,6 +656,14 @@ function CarteAnalyse({
                 📎 Lever les défauts
               </button>
             )}
+            {pilotage && r.prestataire && (r.levees ?? []).some((l) => l.statut === 'levee') && (
+              <button
+                onClick={() => setDemandeOuverte(true)}
+                className="bg-nikito-cyan/15 text-nikito-cyan border border-nikito-cyan/40 px-4 rounded-[10px] text-[13px] font-semibold min-h-[44px]"
+              >
+                📤 Demander le rapport mis à jour
+              </button>
+            )}
             {pilotage && (
             <button
               onClick={relancer}
@@ -668,6 +677,7 @@ function CarteAnalyse({
         </div>
       )}
       {leverOuvert && <ModaleLeverDefauts rapport={r} defauts={ouverts} onClose={() => setLeverOuvert(false)} />}
+      {demandeOuverte && r.prestataire && <ModaleDemandeLevee prestataire={r.prestataire} onClose={() => setDemandeOuverte(false)} />}
     </div>
   );
 }
@@ -735,6 +745,222 @@ function BoutonTicketDefaut({
     >
       {enCours ? 'Création…' : '🎫 Créer un ticket'}
     </button>
+  );
+}
+
+
+interface SuiviDemande {
+  prestataire: string;
+  document_id: string;
+  point_intitule: string;
+  email: string;
+  statut: 'a_envoyer' | 'en_cours' | 'envoye' | 'erreur';
+  envoye_le: string | null;
+  cree_le: string;
+}
+
+/** Suivi des demandes de rapport mis à jour envoyées aux prestataires (défauts corrigés). */
+function useSuiviDemandesLevee() {
+  return useQuery({
+    queryKey: ['suivi-demandes-levee'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('suivi_demandes_levee');
+      if (error) throw error;
+      return (data ?? []) as SuiviDemande[];
+    },
+  });
+}
+
+/**
+ * Regroupe les défauts corrigés (levés) de tous les rapports d'un prestataire et
+ * lui envoie la demande de rapport mis à jour, avec les photos des corrections.
+ */
+function ModaleDemandeLevee({ prestataire, onClose }: { prestataire: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { utilisateur: moi } = useAuth();
+  const { data: rapports } = useAnalyses();
+  const { data: suivi, isLoading: chargementSuivi } = useSuiviDemandesLevee();
+  const cle = (documentId: string, intitule: string) => `${documentId}|${intitule.trim()}`;
+
+  // Rapports du même prestataire avec au moins un défaut levé
+  const groupes = useMemo(
+    () =>
+      (rapports ?? [])
+        .filter((r) => (r.prestataire ?? '').trim().toLowerCase() === prestataire.trim().toLowerCase())
+        .map((r) => ({
+          rapport: r,
+          points: (analyseDe(r)?.points_non_conformes ?? [])
+            .map((p) => ({ intitule: p.intitule, levee: leveeDe(r, p.intitule) }))
+            .filter((p): p is { intitule: string; levee: Levee } => !!p.levee),
+        }))
+        .filter((g) => g.points.length > 0)
+        .sort((a, b) => (a.rapport.parc?.code ?? '~').localeCompare(b.rapport.parc?.code ?? '~') || a.rapport.titre.localeCompare(b.rapport.titre)),
+    [rapports, prestataire]
+  );
+  // Dernier envoi par défaut (pour ne pas redemander deux fois la même chose)
+  const dejaEnvoye = useMemo(() => {
+    const m = new Map<string, SuiviDemande>();
+    (suivi ?? []).forEach((s) => {
+      const k = cle(s.document_id, s.point_intitule);
+      if (s.statut !== 'erreur' && !m.has(k)) m.set(k, s);
+    });
+    return m;
+  }, [suivi]);
+  const dernierEmail = useMemo(
+    () => (suivi ?? []).find((s) => s.prestataire.trim().toLowerCase() === prestataire.trim().toLowerCase())?.email ?? '',
+    [suivi, prestataire]
+  );
+
+  const [coches, setCoches] = useState<Set<string> | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [message, setMessage] = useState(
+    `Bonjour,\n\nSuite à votre contrôle, nous avons corrigé les points ci-dessous (photos jointes).\nPourriez-vous nous envoyer un rapport mis à jour sans ces défauts ?\n\nMerci d'avance,\n${[moi?.prenom, moi?.nom].filter(Boolean).join(' ')}`.trim()
+  );
+  const [envoi, setEnvoi] = useState(false);
+
+  // Par défaut : tous les défauts corrigés pas encore envoyés
+  const selection =
+    coches ?? new Set(groupes.flatMap((g) => g.points.map((p) => cle(g.rapport.id, p.intitule))).filter((k) => !dejaEnvoye.has(k)));
+  const adresse = email ?? dernierEmail;
+  const adresseValide = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adresse.trim());
+  const basculer = (k: string) => {
+    const n = new Set(selection);
+    if (n.has(k)) n.delete(k);
+    else n.add(k);
+    setCoches(n);
+  };
+  const basculerGroupe = (ks: string[]) => {
+    const n = new Set(selection);
+    const tous = ks.every((k) => n.has(k));
+    ks.forEach((k) => (tous ? n.delete(k) : n.add(k)));
+    setCoches(n);
+  };
+
+  const envoyer = async () => {
+    const points = groupes.flatMap((g) =>
+      g.points.filter((p) => selection.has(cle(g.rapport.id, p.intitule))).map((p) => ({ document_id: g.rapport.id, intitule: p.intitule }))
+    );
+    if (!points.length || !adresseValide) return;
+    setEnvoi(true);
+    const { error } = await supabase.rpc('demander_rapport_levee', {
+      p_prestataire: prestataire,
+      p_email: adresse.trim(),
+      p_message: message.trim() || null,
+      p_points: points,
+    });
+    setEnvoi(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success(`Demande envoyée à ${prestataire} (${points.length} défaut${points.length > 1 ? 's' : ''} corrigé${points.length > 1 ? 's' : ''})`);
+    // Le mail part en arrière-plan : on rafraîchit le suivi un peu après
+    qc.invalidateQueries({ queryKey: ['suivi-demandes-levee'] });
+    setTimeout(() => qc.invalidateQueries({ queryKey: ['suivi-demandes-levee'] }), 8000);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[150] bg-black/60 flex items-end md:items-center justify-center md:p-4" onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full md:max-w-[620px] max-h-[92dvh] overflow-y-auto bg-bg-card rounded-t-[18px] md:rounded-[18px] border border-nikito-cyan/30 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col gap-3"
+      >
+        <div>
+          <div className="text-[16px] font-semibold">Demander le rapport mis à jour</div>
+          <div className="text-[12px] text-dim">
+            {prestataire} — coche les défauts corrigés à envoyer. Le mail part avec les photos des corrections (dans le mail et en pièces jointes), toi en copie.
+          </div>
+        </div>
+        {chargementSuivi ? (
+          <div className="text-[13px] text-dim">Chargement…</div>
+        ) : groupes.length === 0 ? (
+          <div className="text-[13px] text-dim">Aucun défaut corrigé pour ce prestataire.</div>
+        ) : (
+          <div className="max-h-[340px] overflow-y-auto flex flex-col gap-3 bg-bg-deep rounded-[10px] p-3">
+            {groupes.map((g) => {
+              const ks = g.points.map((p) => cle(g.rapport.id, p.intitule));
+              const tous = ks.every((k) => selection.has(k));
+              return (
+                <div key={g.rapport.id}>
+                  <label className="flex items-center gap-2.5 cursor-pointer min-h-[36px]">
+                    <input type="checkbox" checked={tous} onChange={() => basculerGroupe(ks)} className="w-4 h-4 accent-nikito-cyan" />
+                    <span className="text-[13px] font-semibold">
+                      {[g.rapport.parc?.code, g.rapport.activite].filter(Boolean).join(' · ') || g.rapport.titre}
+                      <span className="text-faint text-[11px] font-normal">
+                        {' '}
+                        · {g.rapport.titre}
+                        {g.rapport.date_document ? ` du ${new Date(g.rapport.date_document).toLocaleDateString('fr-FR')}` : ''}
+                      </span>
+                    </span>
+                  </label>
+                  <div className="flex flex-col gap-0.5 pl-6">
+                    {g.points.map((p) => {
+                      const k = cle(g.rapport.id, p.intitule);
+                      const envoye = dejaEnvoye.get(k);
+                      return (
+                        <label key={k} className="flex items-start gap-2.5 cursor-pointer py-1 min-h-[32px]">
+                          <input type="checkbox" checked={selection.has(k)} onChange={() => basculer(k)} className="w-4 h-4 mt-0.5 accent-nikito-cyan" />
+                          <span className="text-[12px] flex-1">
+                            {p.intitule}
+                            <span className="text-faint">
+                              {' '}
+                              · corrigé le {new Date(p.levee.leve_le).toLocaleDateString('fr-FR')}
+                              {p.levee.attestation_chemin ? (estPhoto(p.levee.attestation_chemin) ? ' · 📷' : ' · 📎') : ' · sans photo'}
+                            </span>
+                            {envoye && (
+                              <span className="text-nikito-cyan">
+                                {' '}
+                                · 📤 {envoye.statut === 'envoye' && envoye.envoye_le
+                                  ? `déjà envoyé le ${new Date(envoye.envoye_le).toLocaleDateString('fr-FR')}`
+                                  : 'envoi en cours'}
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <label className="flex flex-col gap-1">
+          <span className="text-[12px] text-dim">Adresse mail du prestataire</span>
+          <input
+            type="email"
+            value={adresse}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="contact@prestataire.fr"
+            className="bg-bg-deep border border-white/[0.08] rounded-[10px] px-3 py-2.5 text-[13px] text-text placeholder:text-faint outline-none focus:border-nikito-cyan/50 min-h-[44px]"
+          />
+        </label>
+        <textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          rows={6}
+          maxLength={4000}
+          className="bg-bg-deep border border-white/[0.08] rounded-[10px] p-3 text-[13px] text-text placeholder:text-faint outline-none focus:border-nikito-cyan/50"
+        />
+        <div className="flex gap-2 justify-end">
+          <button onClick={onClose} className="px-4 rounded-[10px] text-[13px] min-h-[44px] bg-bg-deep border border-white/[0.08] text-dim">
+            Annuler
+          </button>
+          <button
+            onClick={envoyer}
+            disabled={selection.size === 0 || !adresseValide || envoi}
+            className={cn(
+              'bg-nikito-cyan text-bg-app px-4 rounded-[10px] text-[13px] font-bold min-h-[44px]',
+              (selection.size === 0 || !adresseValide || envoi) && 'opacity-40'
+            )}
+          >
+            {envoi ? 'Envoi…' : `Envoyer au prestataire (${selection.size})`}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
