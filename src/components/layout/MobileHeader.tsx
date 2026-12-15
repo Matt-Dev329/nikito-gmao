@@ -49,9 +49,11 @@ export function MobileHeader({ initiales, couleurAvatar, topOffset = 0 }: Mobile
 
   return (
     <header
-      className="fixed left-0 right-0 z-[50] bg-bg-sidebar/95 backdrop-blur-xl border-b border-white/[0.08] h-14 flex items-center px-4"
+      className="fixed left-0 right-0 z-[50] bg-bg-sidebar/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center px-4"
       style={{
         top: topOffset,
+        // Hauteur fine (48 px) + zone de l'encoche iPhone : le contenu n'est plus écrasé sous l'heure
+        height: topOffset === 0 ? 'calc(48px + env(safe-area-inset-top, 0px))' : 48,
         paddingTop: topOffset === 0 ? 'env(safe-area-inset-top, 0px)' : undefined,
       }}
     >

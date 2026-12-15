@@ -125,7 +125,7 @@ export function DashboardLayout() {
 
   if (isMobile) {
     const mobileTopOffset = bannerH;
-    const headerH = 56;
+    const headerH = 48; // + encoche iPhone, déjà décalée par le padding du body
     const bottomBarH = 70;
 
     return (

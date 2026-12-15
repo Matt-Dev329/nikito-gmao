@@ -409,7 +409,7 @@ export function Operations() {
         </div>
       )}
 
-      <div className="px-3 md:px-[18px] pt-3 bg-bg-deep flex gap-2 overflow-x-auto">
+      <div className="px-3 md:px-[18px] pt-2 md:pt-3 bg-bg-deep flex gap-2 overflow-x-auto">
         {[
           ...(estValideur
             ? [{ code: 'a_valider' as Onglet, label: 'À valider', badge: ticketsAValider.length, badgeTone: 'amber' }]
@@ -436,7 +436,7 @@ export function Operations() {
             key={o.code}
             onClick={() => setOnglet(o.code)}
             className={cn(
-              'px-4 py-2.5 rounded-pill text-[13px] whitespace-nowrap min-h-[44px]',
+              'px-3.5 py-1.5 md:px-4 md:py-2.5 rounded-pill text-[13px] whitespace-nowrap min-h-[38px] md:min-h-[44px]',
               onglet === o.code
                 ? 'bg-gradient-cta text-text font-semibold'
                 : 'bg-bg-card border border-white/[0.08] text-dim'
@@ -486,14 +486,14 @@ export function Operations() {
       )}
 
       {onglet !== 'demandes' && (
-        <div className="px-3 md:px-[18px] py-3 bg-bg-deep flex gap-2 items-center flex-wrap border-b border-white/[0.04]">
+        <div className="px-3 md:px-[18px] py-2 md:py-3 bg-bg-deep flex gap-2 items-center overflow-x-auto md:flex-wrap border-b border-white/[0.04]">
           <span className="text-[11px] text-faint uppercase tracking-wider mr-1">Zone</span>
           {zones.map((z) => (
             <button
               key={z}
               onClick={() => setZoneFiltre(z)}
               className={cn(
-                'px-3 py-1.5 rounded-[14px] text-[11px] min-h-[44px]',
+                'px-3 py-1 md:py-1.5 rounded-[14px] text-[11px] whitespace-nowrap shrink-0 min-h-[32px] md:min-h-[44px]',
                 zoneFiltre === z
                   ? 'bg-nikito-cyan text-bg-app font-semibold'
                   : 'bg-transparent border border-white/10 text-dim'
