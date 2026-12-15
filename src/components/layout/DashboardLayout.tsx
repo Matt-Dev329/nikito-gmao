@@ -4,6 +4,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { ViewAsBanner } from './ViewAsBanner';
 import { FormationBanner } from './FormationBanner';
+import { BandeauContactUrgence } from './BandeauContactUrgence';
 import { MobileHeader } from './MobileHeader';
 import { BottomTabBar } from './BottomTabBar';
 import { MobileMoreDrawer } from './MobileMoreDrawer';
@@ -141,6 +142,7 @@ export function DashboardLayout() {
 
         <div style={{ paddingTop: mobileTopOffset + headerH, paddingBottom: bottomBarH + 12 }}>
           <main className="min-h-screen overflow-x-hidden">
+            <BandeauContactUrgence />
             <Outlet />
           </main>
         </div>
@@ -255,6 +257,7 @@ export function DashboardLayout() {
           style={{ marginLeft: isDesktop ? sidebarWidth : 0, paddingTop: bannerH }}
         >
           <main className={cn('min-h-screen overflow-x-hidden bg-[linear-gradient(180deg,rgba(69,215,245,0.04),rgba(16,19,26,0)_260px)]', !isDesktop && 'pt-14')}>
+            <BandeauContactUrgence />
             <Outlet />
           </main>
         </div>

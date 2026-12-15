@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { TabletLayout } from '@/components/layout/TabletLayout';
+import { AvecBandeauContactUrgence } from '@/components/layout/BandeauContactUrgence';
 import { FermeAuTechnicienKarting, RouteProtegee } from '@/components/auth/RouteProtegee';
 import { Login } from '@/pages/auth/Login';
 import { useAuth } from '@/hooks/useAuth';
@@ -227,10 +228,12 @@ export function App() {
           <Route path="stock" element={<PageStock />} />
         </Route>
 
-        <Route path="/staff/controle-ouverture" element={<FermeAuTechnicienKarting><ControleOuverture /></FermeAuTechnicienKarting>} />
-        <Route path="/staff/controle-hebdo" element={<FermeAuTechnicienKarting><ControleHebdoStaff /></FermeAuTechnicienKarting>} />
-        <Route path="/staff/mes-signalements" element={<MesSignalements />} />
-        <Route path="/staff/blesse" element={<DeclarerBlesseStaff />} />
+        <Route element={<AvecBandeauContactUrgence />}>
+          <Route path="/staff/controle-ouverture" element={<FermeAuTechnicienKarting><ControleOuverture /></FermeAuTechnicienKarting>} />
+          <Route path="/staff/controle-hebdo" element={<FermeAuTechnicienKarting><ControleHebdoStaff /></FermeAuTechnicienKarting>} />
+          <Route path="/staff/mes-signalements" element={<MesSignalements />} />
+          <Route path="/staff/blesse" element={<DeclarerBlesseStaff />} />
+        </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

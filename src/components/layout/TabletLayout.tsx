@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { MenuDrawer } from '@/components/layout/MenuDrawer';
+import { BandeauContactUrgence } from '@/components/layout/BandeauContactUrgence';
 import { ModaleSignalerV2 } from '@/components/forms/ModaleSignalerV2';
 import { useAuth } from '@/hooks/useAuth';
 import { hasModeExpert } from '@/lib/signaler';
@@ -26,6 +27,7 @@ export function TabletLayout() {
   return (
     <div className="min-h-screen bg-transparent text-text flex flex-col max-w-[820px] mx-auto">
       <main className="flex-1 overflow-y-auto pb-20">
+        <BandeauContactUrgence />
         <Outlet />
       </main>
 
