@@ -924,6 +924,12 @@ function ModaleLeverDefauts({ rapport: r, defauts, onClose }: { rapport: Rapport
   const [erreurLecture, setErreurLecture] = useState<string | null>(null);
   const [propositions, setPropositions] = useState<Record<string, string>>({});
   const [coches, setCoches] = useState<Set<string>>(new Set());
+  // Défauts que la lecture automatique a validés avec le document déposé
+  const [validesLecture, setValidesLecture] = useState<Set<string>>(new Set());
+  // Photo obligatoire pour chaque défaut coché que le document ne prouve pas
+  const [photos, setPhotos] = useState<Record<string, File>>({});
+  const sansPreuve = [...coches].filter((i) => !validesLecture.has(i));
+  const photosManquantes = sansPreuve.filter((i) => !photos[i]).length;
 
   const envoyerEtLire = async () => {
     if (!fichier) return;
@@ -956,7 +962,9 @@ function ModaleLeverDefauts({ rapport: r, defauts, onClose }: { rapport: Rapport
       const pts = (data.points ?? []) as { intitule: string; levee: boolean; justification: string }[];
       setResume(data.resume ?? null);
       setPropositions(Object.fromEntries(pts.map((p) => [p.intitule, p.justification])));
-      setCoches(new Set(pts.filter((p) => p.levee).map((p) => p.intitule)));
+      const valides = new Set(pts.filter((p) => p.levee).map((p) => p.intitule));
+      setValidesLecture(valides);
+      setCoches(new Set(valides));
     }
     setEtape('choix');
   };
@@ -970,27 +978,45 @@ function ModaleLeverDefauts({ rapport: r, defauts, onClose }: { rapport: Rapport
     });
 
   const confirmer = async () => {
-    if (!envoye || coches.size === 0) return;
+    if (!envoye || coches.size === 0 || photosManquantes > 0) return;
     setEtape('enregistrement');
-    const points = defauts
-      .filter((d) => coches.has(d.intitule))
-      .map((d) => ({
-        intitule: d.intitule,
-        justification: propositions[d.intitule] && !erreurLecture ? propositions[d.intitule] : 'Levé au vu du document déposé',
-      }));
-    const { error } = await supabase.rpc('lever_defauts_prestataire', {
-      p_document_id: r.id,
-      p_points: points,
-      p_attestation_chemin: envoye.chemin,
-      p_attestation_nom: envoye.nom,
-      p_attestation_mime: envoye.mime,
-    });
-    if (error) {
-      toast.error(error.message);
+    try {
+      // 1. Défauts prouvés par le document déposé (validés par la lecture automatique)
+      const prouves = defauts
+        .filter((d) => coches.has(d.intitule) && validesLecture.has(d.intitule))
+        .map((d) => ({ intitule: d.intitule, justification: propositions[d.intitule] || 'Levé au vu du document déposé' }));
+      if (prouves.length > 0) {
+        const { error } = await supabase.rpc('lever_defauts_prestataire', {
+          p_document_id: r.id,
+          p_points: prouves,
+          p_attestation_chemin: envoye.chemin,
+          p_attestation_nom: envoye.nom,
+          p_attestation_mime: envoye.mime,
+        });
+        if (error) throw error;
+      }
+      // 2. Les autres : chacun avec sa propre photo de la correction
+      for (const intitule of sansPreuve) {
+        const photo = photos[intitule];
+        const nomPropre = (photo.name || 'photo.jpg').normalize('NFD').replace(/[^\w.-]+/g, '_').slice(-60);
+        const chemin = `prestataire/${r.parc?.code ?? 'commun'}/attestations/${Date.now()}_${nomPropre}`;
+        await envoyerFichier('alba-techniques', chemin, photo);
+        const { error } = await supabase.rpc('lever_defauts_prestataire', {
+          p_document_id: r.id,
+          p_points: [{ intitule, justification: 'Photo de la correction déposée' }],
+          p_attestation_chemin: chemin,
+          p_attestation_nom: (photo.name || 'photo.jpg').slice(0, 200),
+          p_attestation_mime: photo.type || 'image/jpeg',
+        });
+        if (error) throw error;
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+      qc.invalidateQueries({ queryKey: ['analyses-prestataires'] });
       setEtape('choix');
       return;
     }
-    toast.success(`${points.length} défaut${points.length > 1 ? 's levés' : ' levé'}`);
+    toast.success(`${coches.size} défaut${coches.size > 1 ? 's levés' : ' levé'}`);
     qc.invalidateQueries({ queryKey: ['analyses-prestataires'] });
     onClose();
   };
@@ -1072,23 +1098,50 @@ function ModaleLeverDefauts({ rapport: r, defauts, onClose }: { rapport: Rapport
                       {propositions[d.intitule] && <span className="block text-[12px] text-dim mt-0.5">{propositions[d.intitule]}</span>}
                     </span>
                   </label>
+                  {coches.has(d.intitule) && !validesLecture.has(d.intitule) && (
+                    <label
+                      className={cn(
+                        'mt-1 ml-8 flex items-center gap-2 rounded-lg px-3 min-h-[40px] text-[12px] font-semibold cursor-pointer border',
+                        photos[d.intitule] ? 'border-green/30 bg-green/10 text-green' : 'border-amber/40 bg-amber/10 text-amber'
+                      )}
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) setPhotos((ph) => ({ ...ph, [d.intitule]: f }));
+                        }}
+                      />
+                      {photos[d.intitule] ? `✓ Photo ajoutée (${photos[d.intitule].name || 'photo'}) — changer` : '📷 Photo de la correction obligatoire'}
+                    </label>
+                  )}
                 </li>
               ))}
             </ul>
-            <div className="text-[11px] text-faint">Lecture automatique : vérifie avant de confirmer. Une levée peut être annulée ensuite.</div>
+            <div className="text-[11px] text-faint">
+              Lecture automatique : vérifie avant de confirmer. Un défaut que le document ne prouve pas ne peut être levé qu’avec une
+              photo de la correction. Une levée peut être annulée ensuite.
+            </div>
             <div className="flex gap-2 justify-end">
               <button onClick={onClose} className="px-4 rounded-[10px] text-[13px] min-h-[44px] bg-bg-deep border border-white/[0.08] text-dim">
                 Annuler
               </button>
               <button
                 onClick={confirmer}
-                disabled={coches.size === 0 || etape === 'enregistrement'}
+                disabled={coches.size === 0 || photosManquantes > 0 || etape === 'enregistrement'}
                 className={cn(
                   'bg-green text-bg-app px-4 rounded-[10px] text-[13px] font-bold min-h-[44px]',
-                  (coches.size === 0 || etape === 'enregistrement') && 'opacity-40'
+                  (coches.size === 0 || photosManquantes > 0 || etape === 'enregistrement') && 'opacity-40'
                 )}
               >
-                {etape === 'enregistrement' ? 'Enregistrement…' : `Lever ${coches.size} défaut${coches.size > 1 ? 's' : ''}`}
+                {etape === 'enregistrement'
+                  ? 'Enregistrement…'
+                  : photosManquantes > 0
+                    ? `${photosManquantes} photo${photosManquantes > 1 ? 's' : ''} à ajouter`
+                    : `Lever ${coches.size} défaut${coches.size > 1 ? 's' : ''}`}
               </button>
             </div>
           </>
