@@ -113,5 +113,8 @@ export interface DeclarationBlesse {
   a_rappeler?: boolean | null;
   client_appele_par_nom?: string | null;
   client_appel_note?: string | null;
+  /** Dossier assurance : date d'envoi à Hugo (bouton « Envoyer le dossier ») */
+  dossier_envoye_le?: string | null;
+  ref_sinistre?: string | null;
   parcs?: { code: string; nom: string } | null;
 }
