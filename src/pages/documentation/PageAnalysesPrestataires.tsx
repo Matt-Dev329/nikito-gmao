@@ -379,6 +379,27 @@ function CarteAnalyse({
     ouvert ? (r.levees ?? []).filter((l) => l.statut === 'levee' && estPhoto(l.attestation_chemin)).map((l) => l.attestation_chemin) : [],
     'alba-techniques'
   );
+  // Photos du rapport (ce qui est à corriger), sous chaque défaut encore ouvert
+  const { data: photosDefauts } = useQuery({
+    queryKey: ['photos-defauts-prestataires', r.id],
+    enabled: ouvert,
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('photos_defauts_prestataires')
+        .select('point_intitule, ordre, image')
+        .eq('document_id', r.id)
+        .order('observation')
+        .order('ordre');
+      if (error) throw error;
+      const parDefaut = new Map<string, string[]>();
+      for (const ph of (data ?? []) as { point_intitule: string; image: string }[]) {
+        const cle = ph.point_intitule.trim();
+        parDefaut.set(cle, [...(parDefaut.get(cle) ?? []), ph.image]);
+      }
+      return parDefaut;
+    },
+  });
   const a = analyseDe(r);
   const ouverts = defautsOuverts(r);
   const echeance = echeanceDe(r);
@@ -401,6 +422,19 @@ function CarteAnalyse({
     qc.invalidateQueries({ queryKey: ['analyses-prestataires'] });
     if (errFn || data?.success === false) toast.error(`Analyse impossible : ${data?.error ?? errFn?.message ?? ''}`);
     else toast.success('Analyse terminée');
+  };
+
+  // Photo du rapport en grand dans un nouvel onglet
+  const ouvrirImage = (src: string) => {
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.title = 'Photo du défaut';
+    const img = w.document.createElement('img');
+    img.src = src;
+    img.style.maxWidth = '100%';
+    w.document.body.style.margin = '0';
+    w.document.body.style.background = '#000';
+    w.document.body.appendChild(img);
   };
 
   const ouvrirAttestation = async (chemin: string) => {
@@ -557,6 +591,20 @@ function CarteAnalyse({
                           ) : (
                             <>
                               {p.action && <div className="text-[12px] text-text mt-1">➜ {p.action}</div>}
+                              {(photosDefauts?.get(p.intitule.trim())?.length ?? 0) > 0 && (
+                                <div className="flex gap-2 overflow-x-auto mt-2">
+                                  {photosDefauts!.get(p.intitule.trim())!.map((src, k) => (
+                                    <button key={k} onClick={() => ouvrirImage(src)} className="flex-shrink-0" title="Agrandir la photo">
+                                      <img
+                                        src={src}
+                                        alt={`Photo du contrôleur : ${p.intitule}`}
+                                        loading="lazy"
+                                        className="h-32 rounded-lg object-cover border border-red/20"
+                                      />
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                               <BoutonTicketDefaut
                                 documentId={r.id}
                                 intitule={p.intitule}
