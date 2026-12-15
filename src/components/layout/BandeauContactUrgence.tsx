@@ -14,26 +14,27 @@ export function BandeauContactUrgence() {
   if (utilisateur && (utilisateur.role_code === 'consultation_arcade' || estTechnicienArcade(utilisateur))) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-3 py-2 bg-nikito-cyan/10 border-b border-nikito-cyan/30 text-[12px] md:text-[13px] text-text text-center">
-      <span>
-        📞 En cas d’urgence ou pour une question, contactez le <span className="font-bold whitespace-nowrap">{NUMERO_AFFICHE}</span> par appel ou WhatsApp
+    <div className="flex items-center justify-center gap-2 px-2 py-1 md:py-2 bg-nikito-cyan/10 border-b border-nikito-cyan/30 text-[11px] md:text-[13px] text-text whitespace-nowrap overflow-hidden">
+      <span className="truncate">
+        📞 <span className="hidden md:inline">En cas d’urgence ou pour une question, contactez le </span>
+        <span className="md:hidden">Urgence ou question : </span>
+        <span className="font-bold">{NUMERO_AFFICHE}</span>
+        <span className="hidden md:inline"> par appel ou WhatsApp</span>
       </span>
-      <span className="flex gap-2">
-        <a
-          href={`tel:+${NUMERO_INTERNATIONAL}`}
-          className="rounded-md bg-nikito-cyan/20 px-2.5 py-1 font-semibold text-nikito-cyan hover:bg-nikito-cyan/30"
-        >
-          Appeler
-        </a>
-        <a
-          href={`https://wa.me/${NUMERO_INTERNATIONAL}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-md bg-green/20 px-2.5 py-1 font-semibold text-green hover:bg-green/30"
-        >
-          WhatsApp
-        </a>
-      </span>
+      <a
+        href={`tel:+${NUMERO_INTERNATIONAL}`}
+        className="shrink-0 rounded bg-nikito-cyan/20 px-2 py-0.5 md:px-2.5 md:py-1 font-semibold text-nikito-cyan hover:bg-nikito-cyan/30"
+      >
+        Appeler
+      </a>
+      <a
+        href={`https://wa.me/${NUMERO_INTERNATIONAL}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="shrink-0 rounded bg-green/20 px-2 py-0.5 md:px-2.5 md:py-1 font-semibold text-green hover:bg-green/30"
+      >
+        WhatsApp
+      </a>
     </div>
   );
 }
