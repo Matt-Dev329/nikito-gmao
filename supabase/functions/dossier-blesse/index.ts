@@ -18,7 +18,8 @@ const repondre = (c: unknown, s = 200) => new Response(JSON.stringify(c), { stat
 
 const VENUE: Record<string, string> = { ALF: "ALF", FRA: "FRA", SGB: "SGB", DOM: "ROSNY" };
 const ROLES_OK = ["direction", "chef_maintenance", "directeur_parc", "manager_parc", "admin_it"];
-const DEST = (Deno.env.get("DOSSIER_BLESSE_DEST") || "hugo@nikito.com").split(",").map((s) => s.trim()).filter(Boolean);
+// « En attendant » (validation par Matthieu) : destinataire = Matthieu. Repasser à hugo@nikito.com ensuite.
+const DEST = (Deno.env.get("DOSSIER_BLESSE_DEST") || "matthieu@nikito.com").split(",").map((s) => s.trim()).filter(Boolean);
 
 const fdate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" }) : "—";
