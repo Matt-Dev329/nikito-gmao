@@ -13,8 +13,13 @@ import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
  *    dossier_envoye_le / dossier_envoye_par_id.
  */
 
+const CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 const JSONH = { "Content-Type": "application/json" };
-const repondre = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: JSONH });
+const repondre = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: { ...JSONH, ...CORS } });
 
 const VENUE: Record<string, string> = { ALF: "ALF", FRA: "FRA", SGB: "SGB", DOM: "ROSNY" };
 const ROLES_OK = ["direction", "chef_maintenance", "directeur_parc", "manager_parc", "admin_it"];
@@ -27,6 +32,7 @@ const fday = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr
 const on = (b: boolean | null) => (b === null || b === undefined ? "—" : b ? "Oui" : "Non");
 
 Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return repondre({ success: false }, 405);
   try {
     const body = await req.json().catch(() => ({}));
