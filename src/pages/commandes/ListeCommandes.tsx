@@ -5,6 +5,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import {
   STATUTS_COMMANDE,
   useAnnulerCommande,
+  useSupprimerCommande,
   useAvancerCommandeDirecte,
   useChangerStatutCommande,
   useMarquerCommandeLivree,
@@ -226,6 +227,18 @@ function CarteCommande({
     }
   };
 
+  const supprimer = useSupprimerCommande();
+  const [suppression, setSuppression] = useState<string | null>(null);
+  const supprimerCommande = async () => {
+    try {
+      await supprimer.mutateAsync({ id: c.id, motif: suppression ?? undefined });
+      toast.info(`Commande ${c.numero} supprimée`);
+      setSuppression(null);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
   const annulerCommande = async () => {
     try {
       await annuler.mutateAsync(c.id);
@@ -320,6 +333,9 @@ function CarteCommande({
           {c.statut === 'refusee' && c.motif_refus && (
             <p className="text-[12px] text-red mt-3">Motif du refus : {c.motif_refus}</p>
           )}
+          {c.statut === 'annulee' && c.motif_refus?.startsWith('Supprimée') && (
+            <p className="text-[12px] text-red mt-3">{c.motif_refus}</p>
+          )}
 
           <div className="flex flex-wrap gap-2 mt-4 justify-end">
             {preparation && c.statut === 'validee' && (
@@ -408,6 +424,37 @@ function CarteCommande({
                 </button>
               ))}
           </div>
+
+          {gestion && refus === null && ['demandee', 'validee', 'commandee'].includes(c.statut) && (
+            suppression === null ? (
+              <button
+                onClick={() => setSuppression('')}
+                className="mt-3 text-red text-[12px] font-semibold min-h-[40px] px-1"
+              >
+                🗑 Supprimer la commande
+              </button>
+            ) : (
+              <div className="mt-3 flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={suppression}
+                  onChange={(e) => setSuppression(e.target.value)}
+                  placeholder="Raison (facultatif)"
+                  className="flex-1 bg-bg-deep border border-white/[0.08] rounded-[10px] p-2.5 text-text text-[13px] outline-none focus:border-red min-h-[40px]"
+                />
+                <button onClick={() => setSuppression(null)} className="text-dim text-[12px] px-3 min-h-[40px]">
+                  Annuler
+                </button>
+                <button
+                  onClick={supprimerCommande}
+                  disabled={supprimer.isPending}
+                  className="bg-red/15 text-red border border-red/30 px-4 py-2 rounded-[10px] text-[12px] font-semibold min-h-[40px]"
+                >
+                  {supprimer.isPending ? '…' : 'Confirmer la suppression'}
+                </button>
+              </div>
+            )
+          )}
 
           {gestion && refus !== null && (
             <div className="mt-3 flex flex-col sm:flex-row gap-2">

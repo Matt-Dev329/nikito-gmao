@@ -289,6 +289,18 @@ export function useAnnulerCommande() {
   });
 }
 
+/** Chef d'équipe : supprime (annule) la commande de n'importe qui, tant qu'elle n'est pas livrée. */
+export function useSupprimerCommande() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, motif }: { id: string; motif?: string }) => {
+      const { error } = await supabase.rpc('supprimer_commande', { p_commande_id: id, p_motif: motif?.trim() || null });
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['commandes'] }),
+  });
+}
+
 /** Le demandeur confirme la réception de sa commande (entrée en stock automatique). */
 /** Destinataire des commandes directes d'au moins une activité (ex. techniciens Arcade) */
 export function useEstDestinataireCommandes() {
