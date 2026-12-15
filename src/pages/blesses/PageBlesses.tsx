@@ -78,6 +78,7 @@ export function PageBlesses() {
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [aSupprimer, setASupprimer] = useState<DeclarationBlesse | null>(null);
   const [aValiderAppel, setAValiderAppel] = useState<DeclarationBlesse | null>(null);
+  const [envoiDossier, setEnvoiDossier] = useState<string | null>(null);
   const peutSupprimer = utilisateur?.role_code === 'chef_maintenance';
   // Export Excel : directeurs et managers principaux (+ chef d'équipe, direction, admin IT)
   const peutExporter =
@@ -116,6 +117,22 @@ export function PageBlesses() {
   const toutCoche = liste.length > 0 && selectionnes.length === liste.length;
 
   const parcsFormulaire = (parcs ?? []).map((p) => ({ id: p.id as string, code: p.code as string, nom: p.nom as string }));
+
+  // Dossier assurance : assemble le PDF (feuille d'accident + décharge Roller + certifs) et l'envoie à Hugo
+  const envoyerDossier = async (d: DeclarationBlesse) => {
+    setEnvoiDossier(d.id);
+    try {
+      const { data, error } = await supabase.functions.invoke('dossier-blesse', { body: { id: d.id } });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error ?? 'Envoi impossible');
+      toast.success(`Dossier ${d.numero} envoyé à Hugo${data.pages ? ` (${data.pages} p.)` : ''}`);
+      qc.invalidateQueries({ queryKey: ['declarations_blesses'] });
+    } catch (e) {
+      toast.error((e as { message?: string })?.message ?? 'Envoi du dossier impossible');
+    } finally {
+      setEnvoiDossier(null);
+    }
+  };
 
   if (declarer) {
     return (
@@ -295,6 +312,23 @@ export function PageBlesses() {
                       <div className="whitespace-pre-wrap">{d.circonstances}</div>
                     </div>
                   )}
+                  <div className="sm:col-span-2 mt-2 rounded-[10px] border border-white/[0.08] bg-bg-deep/40 px-3 py-2.5 flex flex-wrap items-center gap-3">
+                    <div className="flex-1 min-w-[200px] text-[12px]">
+                      <strong className="text-[13px]">Dossier assurance</strong>
+                      <div className="text-dim">
+                        {d.dossier_envoye_le
+                          ? `Envoyé à Hugo le ${dateHeure(d.dossier_envoye_le)}`
+                          : "Feuille d'accident + décharge Roller + certifs de l'activité, en un PDF envoyé à Hugo."}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => envoyerDossier(d)}
+                      disabled={envoiDossier === d.id}
+                      className="px-4 min-h-[44px] rounded-[10px] text-[13px] font-bold bg-nikito-cyan/15 text-nikito-cyan border border-nikito-cyan/40 disabled:opacity-50"
+                    >
+                      {envoiDossier === d.id ? 'Envoi…' : d.dossier_envoye_le ? '↻ Renvoyer à Hugo' : '📧 Envoyer le dossier à Hugo'}
+                    </button>
+                  </div>
                   {peutSupprimer && (
                     <div className="sm:col-span-2 mt-2">
                       <button
