@@ -9,6 +9,7 @@ import { Pill } from '@/components/ui/Pill';
 import { envoyerFichier, recollerDocument } from '@/lib/envoiGrosFichier';
 import { voitAnalysesPrestataires } from '@/lib/acces';
 import { useFiltreParc } from '@/hooks/useParcCourant';
+import { useSignedUrls } from '@/hooks/useSignedUrl';
 
 interface PointConforme {
   intitule: string;
@@ -86,6 +87,7 @@ const echeanceDe = (r: RapportAnalyse) => r.prochaine_echeance ?? analyseDe(r)?.
 // Défaut levé (attestation / compte rendu déposé)
 const leveeDe = (r: RapportAnalyse, intitule: string) =>
   (r.levees ?? []).find((l) => l.statut === 'levee' && l.point_intitule.trim() === intitule.trim()) ?? null;
+const estPhoto = (chemin: string | null) => !!chemin && /\.(jpe?g|png|webp|heic|heif)$/i.test(chemin);
 const defautsOuverts = (r: RapportAnalyse) => (analyseDe(r)?.points_non_conformes ?? []).filter((p) => !leveeDe(r, p.intitule));
 /** Résultat à afficher : celui du rapport, ou « conforme » une fois tous ses défauts levés */
 const resultatDe = (r: RapportAnalyse) => {
@@ -372,6 +374,11 @@ function CarteAnalyse({
   // Techniciens : consultation et levée des défauts seulement (pas d'annulation ni de nouvelle analyse)
   const { utilisateur: moi } = useAuth();
   const pilotage = !!moi && moi.role_code !== 'technicien';
+  // Photos des corrections affichées directement sous chaque défaut levé
+  const { data: urlsPhotos } = useSignedUrls(
+    ouvert ? (r.levees ?? []).filter((l) => l.statut === 'levee' && estPhoto(l.attestation_chemin)).map((l) => l.attestation_chemin) : [],
+    'alba-techniques'
+  );
   const a = analyseDe(r);
   const ouverts = defautsOuverts(r);
   const echeance = echeanceDe(r);
@@ -523,7 +530,20 @@ function CarteAnalyse({
                                 {levee.leve_par_nom ? ` par ${levee.leve_par_nom}` : ''}
                                 {levee.justification ? ` — ${levee.justification}` : ''}
                               </span>
-                              {levee.attestation_chemin && (
+                              {levee.attestation_chemin && estPhoto(levee.attestation_chemin) && urlsPhotos?.[levee.attestation_chemin] ? (
+                                <button
+                                  onClick={() => ouvrirAttestation(levee.attestation_chemin!)}
+                                  className="basis-full mt-1"
+                                  title="Agrandir la photo"
+                                >
+                                  <img
+                                    src={urlsPhotos[levee.attestation_chemin]}
+                                    alt={`Photo de la correction : ${p.intitule}`}
+                                    loading="lazy"
+                                    className="h-40 max-w-full rounded-lg object-cover border border-green/20"
+                                  />
+                                </button>
+                              ) : levee.attestation_chemin && (
                                 <button onClick={() => ouvrirAttestation(levee.attestation_chemin!)} className="text-nikito-cyan font-semibold min-h-[32px]">
                                   📎 {levee.attestation_nom || 'Attestation'}
                                 </button>
