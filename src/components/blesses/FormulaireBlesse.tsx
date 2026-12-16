@@ -101,6 +101,7 @@ export function FormulaireBlesse({
   const [adresse, setAdresse] = useState('');
   const [cpVille, setCpVille] = useState('');
   const [telephone, setTelephone] = useState('');
+  const [rollerRef, setRollerRef] = useState('');
   const [niveau, setNiveau] = useState<number | null>(null);
   // Niveau 2 : client à rappeler (le niveau 3 l'est toujours)
   const [aRappeler, setARappeler] = useState(false);
@@ -138,6 +139,7 @@ export function FormulaireBlesse({
     if (!adresse.trim()) m.push('adresse');
     if (!cpVille.trim()) m.push('code postal et ville');
     if (!telephone.trim()) m.push('téléphone');
+    if (!rollerRef.trim()) m.push('numéro de réservation Roller');
     if (!niveau) m.push('niveau de blessure');
     if (!blessure.trim()) m.push('type et localisation de la blessure');
     if (!date || !heure) m.push('date et heure de l’accident');
@@ -150,7 +152,7 @@ export function FormulaireBlesse({
     if (managerInforme === null) m.push('manager au courant');
     if (managerInforme && !managerPrenom.trim()) m.push('prénom du manager');
     return m;
-  }, [parc, deplacer, nom, prenom, naissance, adresse, cpVille, telephone, niveau, blessure, date, heure, activite, emplacementFinal, secouristes, heureSecouristes, referent, managerInforme, managerPrenom]);
+  }, [parc, deplacer, nom, prenom, naissance, adresse, cpVille, telephone, rollerRef, niveau, blessure, date, heure, activite, emplacementFinal, secouristes, heureSecouristes, referent, managerInforme, managerPrenom]);
 
   const envoyer = async () => {
     if (manquants.length || !parc) {
@@ -171,6 +173,7 @@ export function FormulaireBlesse({
           victime_adresse: adresse,
           victime_cp_ville: cpVille,
           contact_telephone: telephone,
+          roller_ref: rollerRef.trim(),
           niveau,
           a_rappeler: niveau === 2 ? aRappeler : niveau === 3,
           blessure,
@@ -242,7 +245,18 @@ export function FormulaireBlesse({
       </Section>
 
       <Section titre="Informations sur l'accident">
-        <Question n={8} titre="Niveau de blessure">
+        <Question n={8} titre="Numéro de réservation Roller">
+          <input
+            value={rollerRef}
+            onChange={(e) => setRollerRef(e.target.value)}
+            inputMode="numeric"
+            placeholder="ex. 176159963 — figure sur la réservation Roller du client"
+            className={champ}
+            autoComplete="off"
+          />
+          <div className="text-[11px] text-dim">Obligatoire : indispensable pour retrouver la décharge signée et constituer le dossier d’assurance.</div>
+        </Question>
+        <Question n={9} titre="Niveau de blessure">
           <Choix
             vertical
             options={NIVEAUX_BLESSURE.map((n) => ({
@@ -276,18 +290,18 @@ export function FormulaireBlesse({
             </div>
           )}
         </Question>
-        <Question n={9} titre="Type et localisation de la blessure (exemple : entorse de la cheville)">
+        <Question n={10} titre="Type et localisation de la blessure (exemple : entorse de la cheville)">
           <input value={blessure} onChange={(e) => setBlessure(e.target.value)} className={champ} />
         </Question>
         <div className="grid grid-cols-2 gap-3">
-          <Question n={10} titre="Date de l'accident">
+          <Question n={11} titre="Date de l'accident">
             <input type="date" value={date} max={aujourdhuiParis()} onChange={(e) => setDate(e.target.value)} className={champ} />
           </Question>
-          <Question n={11} titre="Heure de l'accident">
+          <Question n={12} titre="Heure de l'accident">
             <input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className={champ} />
           </Question>
         </div>
-        <Question n={12} titre={`Activité${parc ? ` · ${parc.nom}` : ''}`}>
+        <Question n={13} titre={`Activité${parc ? ` · ${parc.nom}` : ''}`}>
           {parc ? (
             <Choix
               options={activites.map((a) => ({ v: a, label: a }))}
@@ -303,7 +317,7 @@ export function FormulaireBlesse({
           )}
         </Question>
         {activite && (
-          <Question n={13} titre="Emplacement">
+          <Question n={14} titre="Emplacement">
             {listeEmplacements ? (
               <>
                 <Choix
@@ -331,7 +345,7 @@ export function FormulaireBlesse({
             )}
           </Question>
         )}
-        <Question n={14} titre="Intervention des secouristes">
+        <Question n={15} titre="Intervention des secouristes">
           <Choix
             options={[
               { v: true, label: 'Oui' },
@@ -342,14 +356,14 @@ export function FormulaireBlesse({
           />
         </Question>
         {secouristes && (
-          <Question n={15} titre="Heure de prise en charge des secouristes">
+          <Question n={16} titre="Heure de prise en charge des secouristes">
             <input type="time" value={heureSecouristes} onChange={(e) => setHeureSecouristes(e.target.value)} className={champ} />
           </Question>
         )}
-        <Question n={16} titre="Staff référent de l'incident">
+        <Question n={17} titre="Staff référent de l'incident">
           <input value={referent} onChange={(e) => setReferent(e.target.value)} className={champ} />
         </Question>
-        <Question n={17} titre="Détails ou informations complémentaires (détailler autant que possible)" obligatoire={false}>
+        <Question n={18} titre="Détails ou informations complémentaires (détailler autant que possible)" obligatoire={false}>
           <textarea
             value={details}
             onChange={(e) => setDetails(e.target.value)}
@@ -357,7 +371,7 @@ export function FormulaireBlesse({
             className="w-full bg-bg-deep border border-white/[0.08] rounded-[10px] px-3 py-2 text-[14px] text-text outline-none focus:border-nikito-cyan"
           />
         </Question>
-        <Question n={18} titre="Manager au courant ?">
+        <Question n={19} titre="Manager au courant ?">
           <Choix
             options={[
               { v: true, label: 'Oui' },
@@ -368,7 +382,7 @@ export function FormulaireBlesse({
           />
         </Question>
         {managerInforme && (
-          <Question n={19} titre="Prénom du manager">
+          <Question n={20} titre="Prénom du manager">
             <input value={managerPrenom} onChange={(e) => setManagerPrenom(e.target.value)} className={champ} />
           </Question>
         )}
