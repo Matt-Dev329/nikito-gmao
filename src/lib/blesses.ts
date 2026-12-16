@@ -83,6 +83,13 @@ export const NIVEAUX_BLESSURE = [
 /** Registre et déclaration : comptes internes (hors technicien) ; le staff déclare depuis sa tablette */
 export const ROLES_BLESSES: string[] = ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'admin_it'];
 
+/**
+ * Envoi du dossier assurance à Hugo (bouton « Envoyer le dossier ») : réservé aux directeurs.
+ * Le dossier contient des données personnelles et de santé → accès restreint
+ * (pas les managers ni le staff). admin_it conservé pour l'administration technique.
+ */
+export const ROLES_DOSSIER_BLESSE: string[] = ['direction', 'directeur_parc', 'admin_it'];
+
 export interface DeclarationBlesse {
   id: string;
   numero: string;

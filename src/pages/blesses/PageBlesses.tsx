@@ -8,7 +8,7 @@ import { useFiltreParc } from '@/hooks/useParcCourant';
 import { useToast } from '@/components/ui/ToastProvider';
 import { FiltreParcPills } from '@/components/ui/FiltreParcPills';
 import { FormulaireBlesse } from '@/components/blesses/FormulaireBlesse';
-import type { DeclarationBlesse } from '@/lib/blesses';
+import { type DeclarationBlesse, ROLES_DOSSIER_BLESSE } from '@/lib/blesses';
 import { estManagerPrincipal } from '@/lib/acces';
 
 const NIVEAU_CLS: Record<number, string> = {
@@ -80,6 +80,8 @@ export function PageBlesses() {
   const [aValiderAppel, setAValiderAppel] = useState<DeclarationBlesse | null>(null);
   const [envoiDossier, setEnvoiDossier] = useState<string | null>(null);
   const peutSupprimer = utilisateur?.role_code === 'chef_maintenance';
+  // Envoi du dossier assurance à Hugo : directeurs uniquement (données de santé)
+  const peutEnvoyerDossier = ROLES_DOSSIER_BLESSE.includes(utilisateur?.role_code ?? '');
   // Export Excel : directeurs et managers principaux (+ chef d'équipe, direction, admin IT)
   const peutExporter =
     ['direction', 'chef_maintenance', 'admin_it', 'directeur_parc'].includes(utilisateur?.role_code ?? '') ||
@@ -312,23 +314,25 @@ export function PageBlesses() {
                       <div className="whitespace-pre-wrap">{d.circonstances}</div>
                     </div>
                   )}
-                  <div className="sm:col-span-2 mt-2 rounded-[10px] border border-white/[0.08] bg-bg-deep/40 px-3 py-2.5 flex flex-wrap items-center gap-3">
-                    <div className="flex-1 min-w-[200px] text-[12px]">
-                      <strong className="text-[13px]">Dossier assurance</strong>
-                      <div className="text-dim">
-                        {d.dossier_envoye_le
-                          ? `Envoyé à Hugo le ${dateHeure(d.dossier_envoye_le)}`
-                          : "Feuille d'accident + décharge Roller + certifs de l'activité, en un PDF envoyé à Hugo."}
+                  {peutEnvoyerDossier && (
+                    <div className="sm:col-span-2 mt-2 rounded-[10px] border border-white/[0.08] bg-bg-deep/40 px-3 py-2.5 flex flex-wrap items-center gap-3">
+                      <div className="flex-1 min-w-[200px] text-[12px]">
+                        <strong className="text-[13px]">Dossier assurance</strong>
+                        <div className="text-dim">
+                          {d.dossier_envoye_le
+                            ? `Envoyé à Hugo le ${dateHeure(d.dossier_envoye_le)}`
+                            : "Feuille d'accident + décharge Roller + certifs de l'activité, en un PDF envoyé à Hugo."}
+                        </div>
                       </div>
+                      <button
+                        onClick={() => envoyerDossier(d)}
+                        disabled={envoiDossier === d.id}
+                        className="px-4 min-h-[44px] rounded-[10px] text-[13px] font-bold bg-nikito-cyan/15 text-nikito-cyan border border-nikito-cyan/40 disabled:opacity-50"
+                      >
+                        {envoiDossier === d.id ? 'Envoi…' : d.dossier_envoye_le ? '↻ Renvoyer à Hugo' : '📧 Envoyer le dossier à Hugo'}
+                      </button>
                     </div>
-                    <button
-                      onClick={() => envoyerDossier(d)}
-                      disabled={envoiDossier === d.id}
-                      className="px-4 min-h-[44px] rounded-[10px] text-[13px] font-bold bg-nikito-cyan/15 text-nikito-cyan border border-nikito-cyan/40 disabled:opacity-50"
-                    >
-                      {envoiDossier === d.id ? 'Envoi…' : d.dossier_envoye_le ? '↻ Renvoyer à Hugo' : '📧 Envoyer le dossier à Hugo'}
-                    </button>
-                  </div>
+                  )}
                   {peutSupprimer && (
                     <div className="sm:col-span-2 mt-2">
                       <button

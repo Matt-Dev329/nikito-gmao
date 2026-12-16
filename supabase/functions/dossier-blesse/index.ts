@@ -22,7 +22,8 @@ const JSONH = { "Content-Type": "application/json" };
 const repondre = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: { ...JSONH, ...CORS } });
 
 const VENUE: Record<string, string> = { ALF: "ALF", FRA: "FRA", SGB: "SGB", DOM: "ROSNY" };
-const ROLES_OK = ["direction", "chef_maintenance", "directeur_parc", "manager_parc", "admin_it"];
+// Envoi du dossier (données de santé) réservé aux directeurs ; admin_it conservé pour l'administration technique.
+const ROLES_OK = ["direction", "directeur_parc", "admin_it"];
 // « En attendant » (validation par Matthieu) : destinataire = Matthieu. Repasser à hugo@nikito.com ensuite.
 const DEST = (Deno.env.get("DOSSIER_BLESSE_DEST") || "matthieu@nikito.com").split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -43,7 +44,7 @@ Deno.serve(async (req: Request) => {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const service = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    // ── Contrôle d'accès (sauf dry-run) : manager et au-dessus ─────────────
+    // ── Contrôle d'accès (sauf dry-run) : directeurs uniquement (cf ROLES_OK) ─
     let envoyeurId: string | null = null;
     if (!dryRun) {
       const auth = req.headers.get("Authorization") || "";
