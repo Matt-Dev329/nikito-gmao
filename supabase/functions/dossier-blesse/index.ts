@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
         const dd = (o: number) => new Date(base.getTime() + o * 86400000).toISOString().slice(0, 10);
         const signed: Record<string, unknown>[] = [];
         for (let off = -7; off <= 2 && wids.size; off++) {
-          const wr = await fetch(`${apiUrl}/data/signedwaivers?startDate=${dd(off)}&endDate=${dd(off)}`, { headers: H });
+          const wr = await fetch(`${apiUrl}/data/signedwaivers?startDate=${dd(off)}T00:00:00Z&endDate=${dd(off)}T23:59:59Z&pageSize=500`, { headers: H });
           if (!wr.ok) continue;
           const wd = await wr.json();
           for (const it of wd.items ?? []) if (wids.has(Number(it.signedWaiverId))) signed.push(it);
@@ -185,6 +185,12 @@ Deno.serve(async (req: Request) => {
         row("Décharge", `non récupérée automatiquement (${e instanceof Error ? e.message : String(e)})`);
         notes.push("Décharge Roller non récupérée : à joindre manuellement.");
       }
+    } else if (d.roller_decharge) {
+      const w = d.roller_decharge as Record<string, unknown>;
+      row("Décharge (rapprochée)", `${w.firstName ?? ""} ${w.lastName ?? ""}${w.isForMinor ? " (mineur)" : ""} · n° ${w.signedWaiverId ?? "—"}`);
+      row("  Né(e) le / signé le", `${fday(w.dateOfBirth as string)} · ${fday(w.createdDate as string)}`);
+      row("  Rapprochement", `${w.matched_on ?? ""} · confiance ${w.confiance ?? "?"}`);
+      if (w.confiance !== "fort") notes.push(`Décharge Roller rapprochée automatiquement (confiance ${w.confiance}) — à confirmer dans le tableau de bord Roller.`);
     } else {
       row("Décharge", "aucune référence Roller saisie — à joindre manuellement");
       notes.push("Pas de réf Roller sur la déclaration : décharge à joindre manuellement.");
