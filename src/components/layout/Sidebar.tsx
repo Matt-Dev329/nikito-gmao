@@ -80,6 +80,7 @@ const sections: { titre: string; items: NavItem[] }[] = [
       { to: '/gmao/bons', label: "Bons d'intervention", roles: ROLES_BONS_LECTURE },
       { to: '/gmao/plans', label: 'Plans', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
       { to: '/gmao/manuels', label: 'Manuels', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
+      { to: '/gmao/attestations', label: 'Attestations & docs importants', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
       { to: '/gmao/prestataires', label: 'Rapports prestataires', roles: ROLES_PILOTAGE },
       { to: '/gmao/analyses-prestataires', label: 'Analyses prestataires', roles: ROLES_PILOTAGE },
       { to: '/gmao/contrats', label: 'Contrats prestataires', roles: ROLES_DIRECTION_PARC },

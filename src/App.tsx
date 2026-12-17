@@ -33,6 +33,7 @@ const PageAnalysesPrestataires = page(() => import('@/pages/documentation/PageAn
 const PageFormationsPersonnel = page(() => import('@/pages/formations/PageFormationsPersonnel'), 'PageFormationsPersonnel');
 const PageRapportsPrestataires = page(() => import('@/pages/documentation/PageDocumentsTechniques'), 'PageRapportsPrestataires');
 const PageContrats = page(() => import('@/pages/documentation/PageDocumentsTechniques'), 'PageContrats');
+const PageAttestations = page(() => import('@/pages/documentation/PageDocumentsTechniques'), 'PageAttestations');
 const PageDemandesPrestataires = page(() => import('@/pages/documentation/PageDemandesPrestataires'), 'PageDemandesPrestataires');
 const PageHistoriqueTickets = page(() => import('@/pages/historiques/PageHistoriqueTickets'), 'PageHistoriqueTickets');
 const PageHistoriqueCommandes = page(() => import('@/pages/historiques/PageHistoriqueCommandes'), 'PageHistoriqueCommandes');
@@ -153,6 +154,7 @@ export function App() {
           <Route path="controles" element={<PageControles />} />
           <Route path="plans" element={<PagePlans />} />
           <Route path="manuels" element={<PageManuels />} />
+          <Route path="attestations" element={<PageAttestations />} />
           <Route path="prestataires" element={<PageRapportsPrestataires />} />
           <Route path="analyses-prestataires" element={<PageAnalysesPrestataires />} />
           <Route path="contrats" element={<PageContrats />} />
@@ -218,6 +220,7 @@ export function App() {
           <Route path="controles" element={<PageControles />} />
           <Route path="plans" element={<PagePlans />} />
           <Route path="manuels" element={<PageManuels />} />
+          <Route path="attestations" element={<PageAttestations />} />
           <Route path="prestataires" element={<PageRapportsPrestataires />} />
           <Route path="analyses-prestataires" element={<PageAnalysesPrestataires />} />
           <Route path="contrats" element={<PageContrats />} />

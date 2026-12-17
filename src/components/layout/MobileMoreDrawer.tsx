@@ -43,6 +43,7 @@ const pilotageItems: DrawerItem[] = [
   { to: '/gmao/bons', label: "Bons d'intervention", iconLabel: "Bons d'intervention", roles: ROLES_BONS_LECTURE },
   { to: '/gmao/plans', label: 'Plans', iconLabel: 'Plans', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
   { to: '/gmao/manuels', label: 'Manuels', iconLabel: 'Manuels', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
+  { to: '/gmao/attestations', label: 'Attestations & docs importants', iconLabel: 'Attestations', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
   { to: '/gmao/prestataires', label: 'Rapports prestataires', iconLabel: 'Rapports prestataires', roles: ROLES_PILOTAGE },
   { to: '/gmao/analyses-prestataires', label: 'Analyses prestataires', iconLabel: 'Analyses prestataires', roles: ROLES_PILOTAGE },
   { to: '/gmao/contrats', label: 'Contrats prestataires', iconLabel: 'Contrats prestataires', roles: ROLES_DIRECTION_PARC },
