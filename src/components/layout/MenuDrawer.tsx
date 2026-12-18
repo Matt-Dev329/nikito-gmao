@@ -6,16 +6,17 @@ import { useAuth } from '@/hooks/useAuth';
 import { ViewAsSelector } from './ViewAsSelector';
 import { useTechnicienKartingEffectif } from '@/hooks/useViewAs';
 import { ROLES_BLESSES } from '@/lib/blesses';
-import { ROLES_PILOTAGE, ROLES_BONS_LECTURE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, aAcces, cheminOuvertTechnicienKarting, rolesSimulables, voitDemandesPrestataires, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_PILOTAGE, ROLES_BONS_LECTURE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, aAcces, cheminOuvertTechnicienKarting, rolesSimulables, voitDemandesPrestataires, voitAnalysePannes, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
 
 interface MenuDrawerProps {
   open: boolean;
   onClose: () => void;
 }
 
-const menuItems: { to: string; label: string; icon: string; roles?: string[]; proprietaireSeul?: boolean; statsSeul?: boolean }[] = [
-  { to: '/gmao', label: 'Tableau de bord', icon: '📊', proprietaireSeul: true },
+const menuItems: { to: string; label: string; icon: string; roles?: string[]; proprietaireSeul?: boolean; statsSeul?: boolean; analysePannes?: boolean }[] = [
   { to: '/gmao/stats', label: 'Stats', icon: '📈', statsSeul: true },
+  { to: '/gmao/analyses', label: 'Analyse des pannes', icon: '📊', analysePannes: true },
+  { to: '/gmao/procedures', label: 'Procédures', icon: '🚨' },
   { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', icon: '📘', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
   { to: '/tech/controles', label: 'Contrôles', icon: '✅' },
   { to: '/gmao/historique-tickets', label: 'Historique des tickets', icon: '🗂️', roles: ROLES_HISTORIQUES },
@@ -24,6 +25,7 @@ const menuItems: { to: string; label: string; icon: string; roles?: string[]; pr
   { to: '/tech/bons', label: "Bons d'intervention", icon: '🧾', roles: ROLES_BONS_LECTURE },
   { to: '/tech/plans', label: 'Plans', icon: '🗺️' },
   { to: '/tech/manuels', label: 'Manuels', icon: '📘' },
+  { to: '/tech/attestations', label: 'Attestations & docs importants', icon: '📜' },
   { to: '/tech/prestataires', label: 'Rapports prestataires', icon: '🧯', roles: ROLES_PILOTAGE },
   { to: '/tech/analyses-prestataires', label: 'Analyses prestataires', icon: '🔎', roles: ROLES_PILOTAGE },
   { to: '/tech/contrats', label: 'Contrats prestataires', icon: '📑', roles: ROLES_DIRECTION_PARC },
@@ -97,7 +99,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
 
         <nav className="flex-1 p-3 flex flex-col gap-1">
           {menuItems
-            .filter((item) => (!karting || cheminOuvertTechnicienKarting(item.to)) && (!item.roles || aAcces(utilisateur, item.roles) || (item.to === '/tech/demandes-prestataires' && voitDemandesPrestataires(utilisateur)) || (item.to === '/gmao/catalogue-karting' && karting) || (item.to === '/tech/analyses-prestataires' && voitAnalysesPrestataires(utilisateur))) && (!item.proprietaireSeul || voitTableauDeBord(utilisateur)) && (!item.statsSeul || voitStats(utilisateur)))
+            .filter((item) => (!karting || cheminOuvertTechnicienKarting(item.to)) && (!item.roles || aAcces(utilisateur, item.roles) || (item.to === '/tech/demandes-prestataires' && voitDemandesPrestataires(utilisateur)) || (item.to === '/gmao/catalogue-karting' && karting) || (item.to === '/tech/analyses-prestataires' && voitAnalysesPrestataires(utilisateur))) && (!item.proprietaireSeul || voitTableauDeBord(utilisateur)) && (!item.statsSeul || voitStats(utilisateur)) && (!item.analysePannes || voitAnalysePannes(utilisateur)))
             .map((item) => (
             <button
               key={item.to}

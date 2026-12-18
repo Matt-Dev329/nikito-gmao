@@ -70,13 +70,48 @@ export function voitStats(u: { email?: string | null; acces_stats?: boolean } | 
 }
 
 /**
+ * Analyse arcade (stats des pannes + process de réparation) : Ryad et comptes Stats,
+ * la direction, les techniciens arcade et le compte « consultation arcade »
+ * (même règle en base : acces_analyse_arcade).
+ */
+export function voitAnalyseArcade(
+  u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
+): boolean {
+  return voitStats(u) || u?.role_code === 'direction' || u?.role_code === 'consultation_arcade' || estTechnicienArcade(u);
+}
+
+/**
+ * Analyse maintenance Nikito (hors arcade) : Ryad, comptes Stats, direction et
+ * techniciens Nikito (cf RPC maintenance_tickets_resolus).
+ */
+export function voitAnalyseMaintenance(
+  u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
+): boolean {
+  return voitStats(u) || u?.role_code === 'direction' || (u?.role_code === 'technicien' && u?.profil_technicien === 'nikito');
+}
+
+/** Analyse karting (à part) : Ryad, comptes Stats, direction et technicien karting */
+export function voitAnalyseKarting(
+  u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
+): boolean {
+  return voitStats(u) || u?.role_code === 'direction' || estTechnicienKarting(u);
+}
+
+/** Au moins une analyse des pannes (arcade, maintenance ou karting) */
+export function voitAnalysePannes(
+  u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
+): boolean {
+  return voitAnalyseArcade(u) || voitAnalyseMaintenance(u) || voitAnalyseKarting(u);
+}
+
+/**
  * Historique des tickets : chef d'équipe, direction, admin IT, directeurs de
  * parc et managers (chacun ses parcs, en lecture, cf RLS incidents).
  */
 export const ROLES_HISTORIQUES: string[] = ['direction', 'chef_maintenance', 'directeur_parc', 'admin_it', 'manager_parc'];
 
 /** Historique des commandes : chef d'équipe (tout), directeurs de parc et managers (leurs parcs, en lecture) */
-export const ROLES_HISTORIQUE_COMMANDES: string[] = ['chef_maintenance', 'directeur_parc', 'manager_parc'];
+export const ROLES_HISTORIQUE_COMMANDES: string[] = ['chef_maintenance', 'direction', 'directeur_parc', 'manager_parc'];
 
 /** Bons d'intervention : techniciens et chef d'équipe (direction et admin IT compris) */
 export const ROLES_BONS: RoleUtilisateur[] = ['direction', 'chef_maintenance', 'technicien', 'admin_it'];
@@ -255,6 +290,7 @@ const CHEMINS_TECHNICIEN_KARTING = [
   '/gmao/equipements',
   '/gmao/stock',
   '/gmao/catalogue-karting',
+  '/gmao/analyses',
   '/gmao/commander',
   '/gmao/profil',
   '/gmao/aide',
@@ -267,4 +303,12 @@ const CHEMINS_TECHNICIEN_KARTING = [
 export function cheminOuvertTechnicienKarting(chemin: string): boolean {
   const c = chemin.replace(/\/+$/, '');
   return c === '/gmao' || c === '/tech' || CHEMINS_TECHNICIEN_KARTING.some((p) => c === p || c.startsWith(`${p}/`));
+}
+
+/**
+ * Procédures de parc (ex. évacuation Airspace SGB) : tout le monde les lit ;
+ * techniciens, staff et consultation arcade en lecture seule (cf RLS procedure_modifiable).
+ */
+export function peutRemplirProcedures(u: { role_code: string } | null | undefined): boolean {
+  return !!u && !['technicien', 'staff_operationnel', 'consultation_arcade'].includes(u.role_code);
 }

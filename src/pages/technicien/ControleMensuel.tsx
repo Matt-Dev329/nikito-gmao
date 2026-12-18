@@ -8,7 +8,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/ui/ToastProvider';
 import { aujourdhuiParis } from '@/lib/dates';
 import { useParcs } from '@/hooks/queries/useReferentiel';
-import { usePointsControle, useValiderControleMensuel } from '@/hooks/queries/useControles';
+import {
+  usePointsControle,
+  useActivitesMensuellesValidees,
+  useValiderActiviteMensuelle,
+} from '@/hooks/queries/useControles';
 import { useUtilisateursActifs } from '@/hooks/queries/useUtilisateurs';
 import { PhotosMultiples } from '@/components/shared/PhotosMultiples';
 import type { EtatControleItem } from '@/types/database';
@@ -133,8 +137,10 @@ export function ControleMensuel() {
   const parcId = parcChoisi?.id;
   const parc = parcChoisi ?? allParcs?.find((p) => p.id === parcId);
 
+  const datePlanifiee = `${aujourdhuiParis().slice(0, 7)}-01`;
   const { data: pointsBruts, isLoading } = usePointsControle(parcId, 'mensuel');
-  const validerMutation = useValiderControleMensuel();
+  const { data: dejaValide, isLoading: chargementValidees } = useActivitesMensuellesValidees(parcId, datePlanifiee);
+  const validerMutation = useValiderActiviteMensuelle();
   const toast = useToast();
 
   const [etats, setEtats] = useState<Record<string, EtatPointMensuel>>({});
@@ -142,6 +148,8 @@ export function ControleMensuel() {
   const [dirty, setDirty] = useState(false);
   const [showModale, setShowModale] = useState(false);
   const [validated, setValidated] = useState(false);
+  /** Incrémenté après chaque activité validée : remet les signatures à zéro */
+  const [tourSignature, setTourSignature] = useState(0);
 
   const [binomeNom, setBinomeNom] = useState('');
   const [signatureControleur1, setSignatureControleur1] = useState('');
@@ -168,13 +176,19 @@ export function ControleMensuel() {
         map.set(p.categorie_id, { code: p.categorie_id, label: p.categorie_nom, count: 1 });
       }
     }
-    return Array.from(map.values()).map((z) => ({
-      ...z,
-      fait: pointsBruts.filter((p) => p.categorie_id === z.code && etats[p.point_id]).length,
-    }));
-  }, [pointsBruts, etats]);
+    return Array.from(map.values()).map((z) => {
+      const validee = dejaValide?.zones[z.code] ?? (dejaValide?.toutValide ? { par: null, le: null, binome_nom: null } : null);
+      return {
+        ...z,
+        validee,
+        fait: validee ? z.count : pointsBruts.filter((p) => p.categorie_id === z.code && etats[p.point_id]).length,
+      };
+    });
+  }, [pointsBruts, etats, dejaValide]);
 
-  const activeZone = zoneActive || zones[0]?.code || '';
+  const activeZone = zoneActive || zones.find((z) => !z.validee)?.code || zones[0]?.code || '';
+  const zoneCourante = zones.find((z) => z.code === activeZone);
+  const zoneValidee = zoneCourante?.validee ?? null;
 
   const pointsZoneActive = useMemo(() => {
     if (!pointsBruts) return [];
@@ -236,29 +250,28 @@ export function ControleMensuel() {
   const totalFaits = zones.reduce((sum, z) => sum + z.fait, 0);
   const pctAvancement = totalPoints > 0 ? Math.round((totalFaits / totalPoints) * 100) : 0;
 
-  const allPointsRemplis = totalFaits === totalPoints && totalPoints > 0;
-  const allCommentsOk = useMemo(() => {
-    if (!pointsBruts) return false;
-    return pointsBruts.every((p) => {
-      const e = etats[p.point_id];
-      if (!e) return false;
-      return e.commentaire.trim().length > 0;
-    });
-  }, [pointsBruts, etats]);
+  const zonesValidees = zones.filter((z) => z.validee).length;
+  const restantsZone = pointsZoneActive.filter((p) => !etats[p.point_id]).length;
+  const allPointsRemplis = pointsZoneActive.length > 0 && restantsZone === 0;
+  const allCommentsOk = pointsZoneActive.every((p) => {
+    const e = etats[p.point_id];
+    return !!e && e.commentaire.trim().length > 0;
+  });
 
   // Photo obligatoire pour un point dégradé ou HS
-  const photosManquantes = (pointsBruts ?? []).filter((p) => {
+  const photosManquantes = pointsZoneActive.filter((p) => {
     const e = etats[p.point_id];
     return !!e && (e.etat === 'degrade' || e.etat === 'hs') && !(e.photos?.length);
   }).length;
 
   const binomeOk = binomeNom.trim().length > 0 && signatureControleur1.length > 0 && signatureControleur2.length > 0;
-  const canValidate = allPointsRemplis && allCommentsOk && photosManquantes === 0 && binomeOk && !validerMutation.isPending;
+  const canValidate =
+    !zoneValidee && allPointsRemplis && allCommentsOk && photosManquantes === 0 && binomeOk && !validerMutation.isPending;
 
   const validationRaison = validerMutation.isPending
     ? 'Enregistrement en cours...'
     : !allPointsRemplis
-      ? `${totalPoints - totalFaits} points restants`
+      ? `${restantsZone} point${restantsZone > 1 ? 's' : ''} restant${restantsZone > 1 ? 's' : ''} dans cette activité`
       : !allCommentsOk
         ? 'Commentaire requis pour chaque point'
         : photosManquantes > 0
@@ -272,40 +285,50 @@ export function ControleMensuel() {
               : undefined;
 
   const handleValider = async () => {
-    if (!parcId || !utilisateur || !pointsBruts || !canValidate) return;
+    if (!parcId || !utilisateur || !canValidate) return;
 
-    const datePlanifiee = `${aujourdhuiParis().slice(0, 7)}-01`;
-
-    const items = pointsBruts
-      .filter((p) => etats[p.point_id])
-      .map((p) => ({
-        point_id: p.point_id,
-        etat: etats[p.point_id].etat,
-        commentaire: etats[p.point_id].commentaire || null,
-        photo_url: etats[p.point_id].photos?.[0] ?? null,
-        photos_urls: etats[p.point_id].photos ?? [],
-        point_libelle_snapshot: p.libelle,
-        point_categorie_snapshot: p.categorie_nom,
-        point_type_controle_snapshot: 'mensuel',
-      }));
+    const items = pointsZoneActive.map((p) => ({
+      point_id: p.point_id,
+      etat: etats[p.point_id].etat,
+      commentaire: etats[p.point_id].commentaire || null,
+      photo_url: etats[p.point_id].photos?.[0] ?? null,
+      photos_urls: etats[p.point_id].photos ?? [],
+      point_libelle_snapshot: p.libelle,
+      point_categorie_snapshot: p.categorie_nom,
+      point_type_controle_snapshot: 'mensuel',
+    }));
 
     try {
-      await validerMutation.mutateAsync({
+      const res = await validerMutation.mutateAsync({
         parc_id: parcId,
         date_planifiee: datePlanifiee,
-        realise_par_id: utilisateur.id,
+        zone: activeZone,
         realise_par_nom: `${utilisateur.prenom} ${utilisateur.nom}`,
         realise_par_role: utilisateur.role_code,
         signature_url: signatureControleur1,
-        meta: {
-          binome_nom: binomeNom.trim(),
-          binome_signature_url: signatureControleur2,
-        },
+        binome_nom: binomeNom.trim(),
+        binome_signature_url: signatureControleur2,
         items,
       });
-      setValidated(true);
+      // Les points de cette activité sont enregistrés : on les retire du brouillon
+      const enregistres = new Set(pointsZoneActive.map((p) => p.point_id));
+      const restants = Object.fromEntries(Object.entries(etats).filter(([id]) => !enregistres.has(id)));
+      setEtats(restants);
+      setDirty(Object.keys(restants).length > 0);
+      setSignatureControleur1('');
+      setSignatureControleur2('');
+      setTourSignature((t) => t + 1);
+      if (res?.complet) {
+        setValidated(true);
+        return;
+      }
+      toast.success(`Activité « ${zoneCourante?.label ?? ''} » validée (${res?.zones_validees ?? '?'}/${res?.zones_total ?? '?'})`);
+      const suivante = zones.find((z) => !z.validee && z.code !== activeZone);
+      setZoneActive(suivante?.code ?? '');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Erreur lors de la validation du controle');
+      const message = (err as { message?: string } | null)?.message;
+      toast.error(message || "Erreur lors de la validation de l'activité");
     }
   };
 
@@ -315,7 +338,7 @@ export function ControleMensuel() {
     return <SelectionParc titre="Controle mensuel" onSelect={handleSelectParc} />;
   }
 
-  if (isLoading) {
+  if (isLoading || chargementValidees) {
     return <div className="p-6 text-dim text-sm">Chargement des points de controle...</div>;
   }
 
@@ -335,8 +358,9 @@ export function ControleMensuel() {
       <div className="p-6 text-center">
         <div className="text-4xl mb-3">OK</div>
         <div className="text-lg font-semibold mb-1">Controle mensuel valide</div>
-        <div className="text-dim text-sm mb-1">{totalFaits} points controles - {moisLabel}</div>
-        <div className="text-dim text-[12px] mb-4">Binome : {binomeNom}</div>
+        <div className="text-dim text-sm mb-4">
+          {zones.length} activités · {totalPoints} points controles - {moisLabel}
+        </div>
         <button
           onClick={() => navigate(retourDestination)}
           className="bg-gradient-cta text-text px-6 py-3 rounded-[10px] text-[13px] font-bold min-h-[44px]"
@@ -385,14 +409,16 @@ export function ControleMensuel() {
             <div className="bg-gradient-to-r from-green to-lime" style={{ width: `${pctAvancement}%` }} />
           </div>
           <div className="flex justify-between mt-2 text-[10px] text-dim">
-            <span>{zones.filter((z) => z.fait === z.count).length} zones terminees</span>
-            <span>{totalPoints - totalFaits} restants</span>
+            <span>
+              {zonesValidees}/{zones.length} activités validées
+            </span>
+            <span>Chaque activité se valide séparément</span>
           </div>
         </div>
 
         <div className="bg-bg-deep px-3 md:px-[18px] pb-3.5 flex gap-1.5 overflow-x-auto border-b border-white/[0.04]">
           {zones.map((z) => {
-            const fait = z.fait === z.count;
+            const fait = !!z.validee;
             const enCours = activeZone === z.code;
             const pasCommence = z.fait === 0 && !enCours;
             return (
@@ -403,10 +429,11 @@ export function ControleMensuel() {
                   'px-3.5 py-2.5 md:py-2 rounded-[14px] text-[12px] md:text-[11px] font-semibold whitespace-nowrap min-h-[44px]',
                   fait && !enCours && 'bg-green text-bg-app',
                   enCours && 'bg-gradient-cta text-text',
-                  pasCommence && 'bg-bg-card border border-white/[0.08] text-dim'
+                  pasCommence && 'bg-bg-card border border-white/[0.08] text-dim',
+                  !fait && !enCours && !pasCommence && 'bg-bg-card border border-nikito-cyan/40 text-text'
                 )}
               >
-                {fait ? '✓ ' : enCours ? '⏵ ' : '○ '}
+                {fait ? '✓ ' : enCours ? '⏵ ' : z.fait > 0 ? '◐ ' : '○ '}
                 {z.label}
                 <span className={cn('ml-1.5 px-1.5 py-px rounded-lg text-[10px]', enCours ? 'bg-white/25' : 'bg-bg-app/30')}>
                   {z.fait}/{z.count}
@@ -417,10 +444,31 @@ export function ControleMensuel() {
         </div>
 
         <main className="p-3 px-3 md:p-3.5 md:px-[18px] flex flex-col gap-2.5">
+          {zoneValidee ? (
+            <div className="bg-green/[0.06] border border-green/30 rounded-xl p-5 text-center">
+              <div className="text-2xl mb-1">✓</div>
+              <div className="text-sm font-semibold mb-1">Activité « {zoneCourante?.label} » validée</div>
+              <div className="text-[12px] text-dim">
+                {zoneValidee.par ? `Par ${zoneValidee.par}` : 'Validée'}
+                {zoneValidee.le &&
+                  ` le ${new Date(zoneValidee.le).toLocaleDateString('fr-FR')} à ${new Date(zoneValidee.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+                {zoneValidee.binome_nom && ` · binôme : ${zoneValidee.binome_nom}`}
+              </div>
+              {zones.some((z) => !z.validee) && (
+                <button
+                  onClick={() => setZoneActive(zones.find((z) => !z.validee)?.code ?? '')}
+                  className="mt-4 bg-gradient-cta text-text px-5 py-2.5 rounded-[10px] text-[13px] font-bold min-h-[44px]"
+                >
+                  Activité suivante à faire
+                </button>
+              )}
+            </div>
+          ) : (
+          <>
           <div className="bg-bg-card rounded-xl p-3.5 px-4">
             <div className="flex justify-between items-center mb-1">
               <div className="text-sm font-semibold">
-                Zone {zones.find((z) => z.code === activeZone)?.label}
+                Activité {zoneCourante?.label}
               </div>
               <span className="bt-num">{pointsZoneActive.length} points</span>
             </div>
@@ -544,7 +592,7 @@ export function ControleMensuel() {
                 <path d="M16 17v-1a4 4 0 00-3-3.87M13 3.13a4 4 0 010 7.75M10 17v-1a4 4 0 00-4-4H4a4 4 0 00-4 4v1" />
                 <circle cx="6" cy="7" r="4" />
               </svg>
-              Validation binome
+              Validation binome · activité {zoneCourante?.label}
             </h3>
 
             <div className="space-y-4">
@@ -596,11 +644,13 @@ export function ControleMensuel() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <SignatureCanvas
+                  key={`s1-${tourSignature}`}
                   label={`Signature - ${utilisateur?.prenom ?? 'Controleur 1'}`}
                   signatureData={signatureControleur1}
                   onSignature={setSignatureControleur1}
                 />
                 <SignatureCanvas
+                  key={`s2-${tourSignature}`}
                   label={`Signature - ${binomeNom && binomeNom !== '__libre' ? binomeNom : 'Binome'}`}
                   signatureData={signatureControleur2}
                   onSignature={setSignatureControleur2}
@@ -617,11 +667,13 @@ export function ControleMensuel() {
               !canValidate && 'opacity-50 cursor-not-allowed'
             )}
           >
-            Valider le controle mensuel · double signature
+            Valider l'activité « {zoneCourante?.label} » · double signature
             {validationRaison && (
               <span className="block mt-0.5 text-[11px] font-normal opacity-80">{validationRaison}</span>
             )}
           </button>
+          </>
+          )}
         </main>
       </div>
 

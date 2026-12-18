@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { getNavIcon } from './NavIcons';
 import type { RoleUtilisateur } from '@/types/database';
 import { useAccesCommandes } from '@/hooks/queries/useCommandes';
-import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, rolesSimulables, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, rolesSimulables, voitAnalysePannes, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
 import { useAuth } from '@/hooks/useAuth';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { ViewAsSelector } from './ViewAsSelector';
@@ -30,10 +30,13 @@ interface DrawerItem {
   /** Réservé au propriétaire du tableau de bord (Ryad), cf voitTableauDeBord */
   proprietaireSeul?: boolean;
   statsSeul?: boolean;
+  analysePannes?: boolean;
 }
 
 const pilotageItems: DrawerItem[] = [
   { to: '/gmao/stats', label: 'Stats', iconLabel: 'Tableau de bord', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], statsSeul: true },
+  { to: '/gmao/analyses', label: 'Analyse des pannes', iconLabel: 'Analyse des pannes', roles: [], analysePannes: true },
+  { to: '/gmao/procedures', label: 'Procédures', iconLabel: 'Procédures', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
   { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', iconLabel: 'Manuels', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
   { to: '/gmao/mon-parc', label: 'Mon parc', iconLabel: 'Mon parc', roles: ['manager_parc'] },
   { to: '/gmao/historique-tickets', label: 'Historique des tickets', iconLabel: 'Historique des tickets', roles: ROLES_HISTORIQUES },
@@ -43,13 +46,13 @@ const pilotageItems: DrawerItem[] = [
   { to: '/gmao/bons', label: "Bons d'intervention", iconLabel: "Bons d'intervention", roles: ROLES_BONS_LECTURE },
   { to: '/gmao/plans', label: 'Plans', iconLabel: 'Plans', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
   { to: '/gmao/manuels', label: 'Manuels', iconLabel: 'Manuels', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
+  { to: '/gmao/attestations', label: 'Attestations & docs importants', iconLabel: 'Attestations', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
   { to: '/gmao/prestataires', label: 'Rapports prestataires', iconLabel: 'Rapports prestataires', roles: ROLES_PILOTAGE },
   { to: '/gmao/analyses-prestataires', label: 'Analyses prestataires', iconLabel: 'Analyses prestataires', roles: ROLES_PILOTAGE },
   { to: '/gmao/contrats', label: 'Contrats prestataires', iconLabel: 'Contrats prestataires', roles: ROLES_DIRECTION_PARC },
   { to: '/gmao/demandes-prestataires', label: 'Demandes prestataires', iconLabel: 'Demandes prestataires', roles: ROLES_DEMANDES_PRESTA },
   { to: '/gmao/formations-personnel', label: 'Formations du personnel', iconLabel: 'Formations du personnel', roles: ROLES_PILOTAGE },
   { to: '/gmao/equipements', label: 'Equipements', iconLabel: 'Équipements', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
-  { to: '/gmao/recurrences', label: 'Recurrences', iconLabel: 'Récurrences', roles: ROLES_ANALYSE_CAUSES },
   { to: '/gmao/cinq-pourquoi', label: '5 Pourquoi', iconLabel: '5 Pourquoi', roles: ROLES_ANALYSE_CAUSES },
   { to: '/gmao/stock', label: 'Stock', iconLabel: 'Stock', roles: ROLES_STOCK, gestionnaireCommandes: true },
   { to: '/gmao/catalogue-karting', label: 'Catalogue karting', iconLabel: 'Stock', roles: ['direction', 'chef_maintenance', 'admin_it'] },
@@ -57,7 +60,6 @@ const pilotageItems: DrawerItem[] = [
   { to: '/gmao/preventif', label: 'Preventif', iconLabel: 'Préventif', roles: ROLES_PILOTAGE },
   { to: '/gmao/mises-a-jour', label: 'MAJ Laser Game', iconLabel: 'Préventif', roles: ROLES_PILOTAGE },
   { to: '/gmao/blesses', label: 'Blessés', iconLabel: 'Préventif', roles: ROLES_BLESSES },
-  { to: '/gmao/certifications', label: 'Certifications', iconLabel: 'Certifications', roles: ROLES_PILOTAGE },
   { to: '/gmao/conformite', label: 'Conformite', iconLabel: 'Conformité', roles: ['direction', 'admin_it', 'chef_maintenance', 'directeur_parc', 'manager_parc'] },
   { to: '/gmao/controles-historique', label: 'Historique contrôles', iconLabel: 'Contrôles', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
 ];
@@ -148,6 +150,7 @@ export function MobileMoreDrawer({ open, onClose, roleCode, onSignOut }: MobileM
             (!!it.gestionnaireCommandes && estGestionnaire) ||
             (it.to === '/gmao/demandes-prestataires' && !!utilisateur?.lecture_demandes_prestataires) ||
             (it.to === '/gmao/analyses-prestataires' && voitAnalysesPrestataires(utilisateur)) ||
+            (!!it.analysePannes && voitAnalysePannes(utilisateur)) ||
             (it.to === '/gmao/catalogue-karting' && karting)) &&
         (!it.proprietaireSeul || voitTableauDeBord(utilisateur)) &&
         (!it.statsSeul || voitStats(utilisateur))

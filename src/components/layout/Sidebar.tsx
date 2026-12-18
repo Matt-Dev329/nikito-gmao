@@ -1,6 +1,6 @@
 import { ROLES_BLESSES } from '@/lib/blesses';
 import { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/ui/Logo';
 import { getNavIcon, IconToggleSidebar, IconDeconnexion, IconAide } from './NavIcons';
@@ -15,7 +15,7 @@ import { useTechnicienKartingEffectif, useViewAs } from '@/hooks/useViewAs';
 import { useParcCourant } from '@/hooks/useParcCourant';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useAccesCommandes } from '@/hooks/queries/useCommandes';
-import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, estTechnicienArcade, rolesAttribuables, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, estTechnicienArcade, rolesAttribuables, voitAnalysePannes, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
 import type { RoleUtilisateur } from '@/types/database';
 
 const TOUR_KEYS: Record<string, string> = {
@@ -62,39 +62,56 @@ interface NavItem {
   proprietaireSeul?: boolean;
   /** Onglet Stats : Ryad + comptes autorisés (voitStats) */
   statsSeul?: boolean;
+  /** Analyse des pannes (arcade / maintenance / karting, un onglet par domaine autorisé) */
+  analysePannes?: boolean;
   end?: boolean;
 }
 
 const sections: { titre: string; items: NavItem[] }[] = [
   {
-    titre: 'Pilotage',
+    titre: 'Au quotidien',
     items: [
-      { to: '/gmao', label: 'Tableau de bord', featureCode: 'tableau_bord', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'admin_it'], proprietaireSeul: true, end: true },
-      { to: '/gmao/stats', label: 'Stats', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], statsSeul: true },
-      { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
-      { to: '/gmao/mon-parc', label: 'Mon parc', roles: ['manager_parc'] },
       { to: '/gmao/operations', label: 'Opérations', featureCode: 'interventions', badgeKey: 'operations', badgeTone: 'red', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
+      { to: '/gmao/mon-parc', label: 'Mon parc', roles: ['manager_parc'] },
+      { to: '/gmao/commander', label: 'Commander', badgeKey: 'commandesATraiter', badgeTone: 'amber', roles: [], accesCommandes: true },
+      { to: '/gmao/stock', label: 'Stock', featureCode: 'stock', roles: ROLES_STOCK, gestionnaireCommandes: true },
+      { to: '/gmao/equipements', label: 'Équipements', featureCode: 'equipements', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
+      { to: '/gmao/procedures', label: 'Procédures', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
+      { to: '/gmao/blesses', label: 'Blessés', roles: ROLES_BLESSES },
+    ],
+  },
+  {
+    titre: 'Analyses',
+    items: [
+      { to: '/gmao/stats', label: 'Stats', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], statsSeul: true },
+      { to: '/gmao/analyses', label: 'Analyse des pannes', roles: [], analysePannes: true },
       { to: '/gmao/historique-tickets', label: 'Historique des tickets', roles: ROLES_HISTORIQUES },
       { to: '/gmao/historique-commandes', label: 'Historique des commandes', roles: ROLES_HISTORIQUE_COMMANDES },
+      { to: '/gmao/cinq-pourquoi', label: '5 Pourquoi', featureCode: 'cinq_pourquoi', badgeKey: 'cinqPourquoi', badgeTone: 'amber', roles: ROLES_ANALYSE_CAUSES },
+      { to: '/gmao/preventif', label: 'Préventif', featureCode: 'preventif', roles: ROLES_PILOTAGE },
+    ],
+  },
+  {
+    titre: 'Documents',
+    items: [
       { to: '/gmao/rapports', label: 'Rapports de réparation', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
       { to: '/gmao/bons', label: "Bons d'intervention", roles: ROLES_BONS_LECTURE },
       { to: '/gmao/plans', label: 'Plans', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
       { to: '/gmao/manuels', label: 'Manuels', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
+      { to: '/gmao/attestations', label: 'Attestations & docs importants', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
+      { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
+      { to: '/gmao/catalogue-karting', label: 'Catalogue karting', roles: ['direction', 'chef_maintenance', 'admin_it'] },
+      { to: '/gmao/formations-personnel', label: 'Formations du personnel', roles: ROLES_PILOTAGE },
+      { to: '/gmao/mises-a-jour', label: 'MAJ Laser Game', roles: ROLES_PILOTAGE },
+    ],
+  },
+  {
+    titre: 'Prestataires',
+    items: [
       { to: '/gmao/prestataires', label: 'Rapports prestataires', roles: ROLES_PILOTAGE },
       { to: '/gmao/analyses-prestataires', label: 'Analyses prestataires', roles: ROLES_PILOTAGE },
       { to: '/gmao/contrats', label: 'Contrats prestataires', roles: ROLES_DIRECTION_PARC },
       { to: '/gmao/demandes-prestataires', label: 'Demandes prestataires', roles: ROLES_DEMANDES_PRESTA },
-      { to: '/gmao/formations-personnel', label: 'Formations du personnel', roles: ROLES_PILOTAGE },
-      { to: '/gmao/equipements', label: 'Équipements', featureCode: 'equipements', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
-      { to: '/gmao/recurrences', label: 'Récurrences', featureCode: 'recurrences', badgeKey: 'recurrences', badgeTone: 'red', roles: ROLES_ANALYSE_CAUSES },
-      { to: '/gmao/cinq-pourquoi', label: '5 Pourquoi', featureCode: 'cinq_pourquoi', badgeKey: 'cinqPourquoi', badgeTone: 'amber', roles: ROLES_ANALYSE_CAUSES },
-      { to: '/gmao/certifications', label: 'Certifications', featureCode: 'certifications', roles: ROLES_PILOTAGE },
-      { to: '/gmao/preventif', label: 'Préventif', featureCode: 'preventif', roles: ROLES_PILOTAGE },
-      { to: '/gmao/mises-a-jour', label: 'MAJ Laser Game', roles: ROLES_PILOTAGE },
-      { to: '/gmao/blesses', label: 'Blessés', roles: ROLES_BLESSES },
-      { to: '/gmao/stock', label: 'Stock', featureCode: 'stock', roles: ROLES_STOCK, gestionnaireCommandes: true },
-      { to: '/gmao/catalogue-karting', label: 'Catalogue karting', roles: ['direction', 'chef_maintenance', 'admin_it'] },
-      { to: '/gmao/commander', label: 'Commander', badgeKey: 'commandesATraiter', badgeTone: 'amber', roles: [], accesCommandes: true },
     ],
   },
   {
@@ -154,6 +171,26 @@ function resolveBadge(
 }
 
 export function Sidebar({ user, roleAffiche, roleCode, realRoleCode, compact = false, onNavClick, onToggle, onSignOut }: SidebarProps) {
+  // Rubriques repliables : seule « Au quotidien » est ouverte par défaut ; la rubrique
+  // de la page en cours s'ouvre toute seule. Choix mémorisé sur l'appareil.
+  const location = useLocation();
+  const [rubriques, setRubriques] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('menu_rubriques') ?? '{}') as Record<string, boolean>;
+    } catch {
+      return {};
+    }
+  });
+  const basculerRubrique = (titre: string, ouverte: boolean) =>
+    setRubriques((r) => {
+      const n = { ...r, [titre]: !ouverte };
+      try {
+        localStorage.setItem('menu_rubriques', JSON.stringify(n));
+      } catch {
+        /* stockage indisponible : tant pis, l'état reste en mémoire */
+      }
+      return n;
+    });
   const { data: badges } = useSidebarBadges();
   const { hasAccess } = useFeatureFlags();
   const { peutCommander, estGestionnaire, peutGererCatalogue } = useAccesCommandes();
@@ -266,22 +303,34 @@ export function Sidebar({ user, roleAffiche, roleCode, realRoleCode, compact = f
                 (!!it.gestionnaireCommandes && estGestionnaire) ||
                 (it.to === '/gmao/demandes-prestataires' && !!utilisateur?.lecture_demandes_prestataires) ||
                 (it.to === '/gmao/analyses-prestataires' && voitAnalysesPrestataires(utilisateur)) ||
+                (!!it.analysePannes && voitAnalysePannes(utilisateur)) ||
                 (it.to === '/gmao/catalogue-karting' && karting)) &&
             (!it.featureCode || hasAccess(it.featureCode) || (!!it.gestionnaireCommandes && estGestionnaire)) &&
             (!it.proprietaireSeul || voitTableauDeBord(utilisateur)) &&
             (!it.statsSeul || voitStats(utilisateur))
           );
           if (itemsVisibles.length === 0) return null;
+          const pageIci = itemsVisibles.some((it) => location.pathname === it.to || location.pathname.startsWith(`${it.to}/`));
+          const ouverte = compact || pageIci || (rubriques[section.titre] ?? section.titre === 'Au quotidien');
+          const alerteCachee = !ouverte && itemsVisibles.some((it) => (resolveBadge(it, badges)?.count ?? 0) > 0);
+          const affiches = ouverte ? itemsVisibles : [];
           return (
             <div key={section.titre} className="contents">
               {compact ? (
                 <div className="h-px bg-white/[0.06] my-2 mx-2" />
               ) : (
-                <div className="text-[10px] text-faint uppercase tracking-[1.4px] px-2.5 pt-3 pb-1.5">
-                  {section.titre}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => !pageIci && basculerRubrique(section.titre, ouverte)}
+                  className="w-full flex items-center gap-2 text-[10px] text-faint uppercase tracking-[1.4px] px-2.5 pt-3 pb-1.5 hover:text-dim"
+                >
+                  <span className="flex-1 text-left">{section.titre}</span>
+                  {alerteCachee && <span className="w-1.5 h-1.5 rounded-full bg-red" />}
+                  {!ouverte && <span className="normal-case tracking-normal">{itemsVisibles.length}</span>}
+                  <span className={cn('transition-transform', ouverte ? 'rotate-90' : '')}>›</span>
+                </button>
               )}
-              {itemsVisibles.map((item) => {
+              {affiches.map((item) => {
                 const Icon = getNavIcon(item.label);
                 const badge = resolveBadge(item, badges);
                 const tourKey = TOUR_KEYS[item.label];

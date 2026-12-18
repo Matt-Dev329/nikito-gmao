@@ -246,6 +246,8 @@ export function IconConformite({ className = s }: { className?: string }) {
 const iconMap: Record<string, (props: { className?: string }) => JSX.Element> = {
   'Tableau de bord': IconTableauBord,
   Stats: IconTableauBord,
+  'Analyse des pannes': IconTableauBord,
+  'Procédures': IconConformite,
   'Mon parc': IconParc,
   'Opérations': IconOperations,
   'Rapports de réparation': IconRapports,
@@ -256,6 +258,8 @@ const iconMap: Record<string, (props: { className?: string }) => JSX.Element> = 
   'Rapports prestataires': IconManuels,
   'Analyses prestataires': IconRapports,
   'Contrats prestataires': IconManuels,
+  'Attestations & docs importants': IconManuels,
+  'Attestations': IconManuels,
   'Demandes prestataires': IconCommander,
   'Formations du personnel': IconManuels,
   'Équipements': IconEquipements,

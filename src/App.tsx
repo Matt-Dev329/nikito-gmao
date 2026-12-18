@@ -12,7 +12,7 @@ import { rattacherAbonnementPush } from '@/lib/push';
 import { useDeconnexionInactivite } from '@/hooks/useDeconnexionInactivite';
 import { useEffectiveRole } from '@/hooks/useViewAs';
 import { GardeAcces, GardeFonction } from '@/components/auth/GardeAcces';
-import { ROLES_ANALYSE_CAUSES, ROLES_PILOTAGE, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_ANALYSE_CAUSES, ROLES_PILOTAGE } from '@/lib/acces';
 
 // Helper : lazy-load d'un export nommé
 function page<T extends Record<string, unknown>>(factory: () => Promise<T>, name: keyof T) {
@@ -24,6 +24,9 @@ const AcceptationInvitation = page(() => import('@/pages/auth/AcceptationInvitat
 const SelectParcPage = page(() => import('@/pages/auth/SelectParcPage'), 'SelectParcPage');
 const TableauDeBord = page(() => import('@/pages/direction/TableauDeBord'), 'TableauDeBord');
 const PageStats = page(() => import('@/pages/stats/PageStats'), 'PageStats');
+const PageAnalyses = page(() => import('@/pages/arcade/PageAnalyseArcade'), 'PageAnalyses');
+const PageProcedures = page(() => import('@/pages/procedures/PageProcedures'), 'PageProcedures');
+const PageProceduresStaff = page(() => import('@/pages/procedures/PageProcedures'), 'PageProceduresStaff');
 const PageCatalogueReparation = page(() => import('@/pages/catalogue/PageCatalogueReparation'), 'PageCatalogueReparation');
 const Recurrences = page(() => import('@/pages/ryad/Recurrences'), 'Recurrences');
 const Operations = page(() => import('@/pages/technicien/Operations'), 'Operations');
@@ -33,6 +36,7 @@ const PageAnalysesPrestataires = page(() => import('@/pages/documentation/PageAn
 const PageFormationsPersonnel = page(() => import('@/pages/formations/PageFormationsPersonnel'), 'PageFormationsPersonnel');
 const PageRapportsPrestataires = page(() => import('@/pages/documentation/PageDocumentsTechniques'), 'PageRapportsPrestataires');
 const PageContrats = page(() => import('@/pages/documentation/PageDocumentsTechniques'), 'PageContrats');
+const PageAttestations = page(() => import('@/pages/documentation/PageDocumentsTechniques'), 'PageAttestations');
 const PageDemandesPrestataires = page(() => import('@/pages/documentation/PageDemandesPrestataires'), 'PageDemandesPrestataires');
 const PageHistoriqueTickets = page(() => import('@/pages/historiques/PageHistoriqueTickets'), 'PageHistoriqueTickets');
 const PageHistoriqueCommandes = page(() => import('@/pages/historiques/PageHistoriqueCommandes'), 'PageHistoriqueCommandes');
@@ -94,9 +98,8 @@ function AccueilParRole() {
   if (role === 'technicien') return <Navigate to="/gmao/operations" replace />;
   if (role === 'staff_operationnel') return <Navigate to="/staff/controle-ouverture" replace />;
   if (role === 'consultation_arcade') return <Navigate to="/arcade" replace />;
-  // Tableau de bord : Ryad uniquement ; les autres arrivent sur Opérations
-  if (!voitTableauDeBord(utilisateur)) return <Navigate to="/gmao/operations" replace />;
-  return <TableauDeBord />;
+  // Tableau de bord retiré du menu (demande de Ryad) : tout le monde arrive sur Opérations
+  return <Navigate to="/gmao/operations" replace />;
 }
 
 function ChargementPage() {
@@ -146,6 +149,11 @@ export function App() {
           <Route index element={<AccueilParRole />} />
           <Route path="operations" element={<Operations />} />
           <Route path="stats" element={<PageStats />} />
+          <Route path="analyses" element={<PageAnalyses />} />
+          <Route path="tableau-de-bord" element={<TableauDeBord />} />
+          <Route path="procedures" element={<PageProcedures />} />
+          <Route path="analyse-arcade" element={<Navigate to="/gmao/analyses?type=arcade" replace />} />
+          <Route path="analyse-maintenance" element={<Navigate to="/gmao/analyses?type=maintenance" replace />} />
           <Route path="catalogue-reparation" element={<PageCatalogueReparation />} />
           <Route path="operations/:btNumero" element={<Intervention />} />
           <Route path="rapports" element={<PageRapportsReparation />} />
@@ -153,6 +161,7 @@ export function App() {
           <Route path="controles" element={<PageControles />} />
           <Route path="plans" element={<PagePlans />} />
           <Route path="manuels" element={<PageManuels />} />
+          <Route path="attestations" element={<PageAttestations />} />
           <Route path="prestataires" element={<PageRapportsPrestataires />} />
           <Route path="analyses-prestataires" element={<PageAnalysesPrestataires />} />
           <Route path="contrats" element={<PageContrats />} />
@@ -218,6 +227,7 @@ export function App() {
           <Route path="controles" element={<PageControles />} />
           <Route path="plans" element={<PagePlans />} />
           <Route path="manuels" element={<PageManuels />} />
+          <Route path="attestations" element={<PageAttestations />} />
           <Route path="prestataires" element={<PageRapportsPrestataires />} />
           <Route path="analyses-prestataires" element={<PageAnalysesPrestataires />} />
           <Route path="contrats" element={<PageContrats />} />
@@ -233,6 +243,7 @@ export function App() {
           <Route path="/staff/controle-hebdo" element={<FermeAuTechnicienKarting><ControleHebdoStaff /></FermeAuTechnicienKarting>} />
           <Route path="/staff/mes-signalements" element={<MesSignalements />} />
           <Route path="/staff/blesse" element={<DeclarerBlesseStaff />} />
+          <Route path="/staff/procedures" element={<PageProceduresStaff />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -5,7 +5,7 @@ import { OngletHistorique } from '@/pages/commandes/OngletHistorique';
 
 /**
  * Historique de toutes les commandes (passées et en cours) : le chef d'équipe
- * voit tout, les directeurs de parc et managers principaux celles de leurs
+ * voit tout, la direction, les directeurs de parc et managers celles de leurs
  * parcs (droits en base : voit_tout_le_parc).
  */
 export function PageHistoriqueCommandes() {

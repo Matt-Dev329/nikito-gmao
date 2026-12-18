@@ -31,6 +31,7 @@ Le chef d'équipe maintenance lira ta synthèse pour savoir quoi corriger et qua
 - resume : 2 à 4 phrases : ce qui a été contrôlé, le constat général, l'urgence éventuelle.
 - points_conformes : chaque élément vérifié et jugé bon (regroupe les éléments identiques, ex. « 12 extincteurs vérifiés conformes »).
 - points_non_conformes : chaque anomalie, observation ou réserve, avec sa gravité ("bloquante" si danger immédiat ou mise hors service, "majeure" à corriger rapidement, "mineure" sinon) et l'action concrète à mener.
+  Ne mets PAS en défaut les simples conseils ou rappels d'entretien courant sans anomalie constatée : « penser à vérifier régulièrement… », « contrôler périodiquement… », « veiller à… », « il est recommandé de surveiller… », rappels de bonnes pratiques ou d'obligations générales. Ce ne sont pas des défauts : ignore-les (ils ne vont ni dans points_non_conformes ni dans points_conformes et ne changent pas resultat_global). Un défaut = un problème réellement constaté sur place à corriger.
 - date_controle : date de l'intervention (AAAA-MM-JJ) si elle figure.
 - prochaine_echeance : date du prochain contrôle (AAAA-MM-JJ). Si le document l'indique, reprends-la. Sinon, si la périodicité réglementaire usuelle est claire pour ce type de contrôle (ex. extincteurs : annuelle), calcule-la à partir de date_controle et indique-le dans periodicite. Sinon null.
 - periodicite : ex. "annuelle", "semestrielle", "tous les 5 ans", avec « (réglementaire usuelle) » si elle ne figure pas dans le document ; null si inconnue.

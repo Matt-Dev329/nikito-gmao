@@ -17,7 +17,7 @@ import { ROLES_DIRECTION_PARC, ROLES_PILOTAGE, aAcces } from '@/lib/acces';
 import { DOMAINES_PRESTATAIRES } from '@/lib/domainesPrestataires';
 import { AnalyseContrat, type AnalyseContratDonnees } from './AnalyseContrat';
 
-export type TypeDocument = 'plan' | 'manuel' | 'prestataire' | 'contrat';
+export type TypeDocument = 'plan' | 'manuel' | 'prestataire' | 'contrat' | 'attestation';
 
 /** Rapports et contrats prestataires : société, dates, rangement par parc puis domaine */
 const estPrestataire = (type: TypeDocument) => type === 'prestataire' || type === 'contrat';
@@ -82,6 +82,12 @@ const TEXTES: Record<TypeDocument, { titre: string; sousTitre: string; vide: str
     sousTitre: 'Contrats signés avec nos prestataires, rangés par parc puis par domaine — réservé aux directeurs de parc',
     vide: 'Aucun contrat pour l’instant.',
     ajouter: '+ Ajouter un contrat',
+  },
+  attestation: {
+    titre: 'Attestations & documents importants',
+    sousTitre: 'Attestations de conformité, certificats, assurances et documents officiels, rangés par parc',
+    vide: 'Aucun document important pour l’instant.',
+    ajouter: '+ Ajouter un document',
   },
 };
 
@@ -162,7 +168,7 @@ function ContenuDocuments({ type }: { type: TypeDocument }) {
   // Plans, rapports et contrats prestataires rangés par parc (puis domaine), manuels par activité
   const domaineDe = (d: DocumentTechnique) => d.activite?.trim() || (type === 'contrat' ? 'À classer' : 'À classer (analyse en cours)');
   const groupeDe = (d: DocumentTechnique) =>
-    type === 'plan' || estPrestataire(type)
+    type === 'plan' || type === 'attestation' || estPrestataire(type)
       ? d.parc
         ? `${d.parc.code} · ${d.parc.nom}`
         : TOUS_PARCS
@@ -635,12 +641,12 @@ function FormulaireAjout({ type, onFini }: { type: TypeDocument; onFini: () => v
   // Envoi de plusieurs rapports : fichier en cours (1-based) / total
   const [enCours, setEnCours] = useState<{ n: number; total: number } | null>(null);
   // Rapports prestataires : plusieurs fichiers d'un coup
-  const multiple = type === 'prestataire';
+  const multiple = type === 'prestataire' || type === 'attestation';
   const fichier = fichiers[0] ?? null;
 
   const suggestions = useMemo(() => {
     const noms = (catalogue?.activites ?? []).map((a) => a.nom);
-    if (estPrestataire(type)) return DOMAINES_PRESTATAIRES;
+    if (estPrestataire(type) || type === 'attestation') return DOMAINES_PRESTATAIRES;
     return type === 'plan' ? [PLAN_GENERAL, ...noms] : noms;
   }, [catalogue, type]);
 
@@ -656,7 +662,9 @@ function FormulaireAjout({ type, onFini }: { type: TypeDocument; onFini: () => v
       : titre.trim() ||
         (estPrestataire(type)
           ? [type === 'contrat' ? 'Contrat' : '', activite.trim(), prestataire.trim()].filter(Boolean).join(' — ') || nomFichier
-          : '');
+          : type === 'attestation'
+            ? nomFichier
+            : '');
     if (!titreFinal) throw new Error('Donne un titre au document');
     if (type === 'manuel' && !activite.trim()) throw new Error('Indique l’activité du manuel');
     if (f.size > TAILLE_MAX) throw new Error(`${f.name} : fichier trop lourd (500 Mo maximum)`);
@@ -756,7 +764,9 @@ function FormulaireAjout({ type, onFini }: { type: TypeDocument; onFini: () => v
             ? 'Nouveau manuel'
             : type === 'contrat'
               ? 'Nouveau contrat'
-              : 'Nouveau rapport de prestataire'}
+              : type === 'attestation'
+                ? 'Nouveau document important'
+                : 'Nouveau rapport de prestataire'}
       </div>
       {estPrestataire(type) && (
         <div className="grid sm:grid-cols-2 gap-2.5">
@@ -780,7 +790,9 @@ function FormulaireAjout({ type, onFini }: { type: TypeDocument; onFini: () => v
             ? 'Titre (facultatif, ex. Vérification annuelle)'
             : type === 'contrat'
               ? 'Titre (facultatif, ex. Contrat de maintenance annuel)'
-              : 'Titre (ex. Plan trampoline zone A)'
+              : type === 'attestation'
+                ? 'Titre (facultatif, ex. Attestation de conformité NF EN 1176)'
+                : 'Titre (ex. Plan trampoline zone A)'
         }
         className={champ}
       />
@@ -802,7 +814,7 @@ function FormulaireAjout({ type, onFini }: { type: TypeDocument; onFini: () => v
               ? 'Type de plan (ex. Trampoline)'
               : type === 'prestataire'
                 ? 'Catégorie (automatique si vide)'
-                : type === 'contrat'
+                : type === 'contrat' || type === 'attestation'
                   ? 'Domaine (ex. Extincteurs)'
                   : 'Activité (ex. Bowling)'
           }
@@ -887,6 +899,10 @@ export function PageRapportsPrestataires() {
 
 export function PageContrats() {
   return <PageDocumentsTechniques type="contrat" />;
+}
+
+export function PageAttestations() {
+  return <PageDocumentsTechniques type="attestation" />;
 }
 
 /** Prochaine visite du prestataire (ou fin du contrat) : rouge si dépassée, orange sous 30 jours. */
