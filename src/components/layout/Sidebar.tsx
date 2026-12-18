@@ -15,7 +15,7 @@ import { useTechnicienKartingEffectif, useViewAs } from '@/hooks/useViewAs';
 import { useParcCourant } from '@/hooks/useParcCourant';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useAccesCommandes } from '@/hooks/queries/useCommandes';
-import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, estTechnicienArcade, rolesAttribuables, voitAnalyseArcade, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, estTechnicienArcade, rolesAttribuables, voitAnalyseArcade, voitAnalyseMaintenance, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
 import type { RoleUtilisateur } from '@/types/database';
 
 const TOUR_KEYS: Record<string, string> = {
@@ -64,6 +64,8 @@ interface NavItem {
   statsSeul?: boolean;
   /** Analyse arcade : Ryad, comptes Stats, direction et techniciens arcade (voitAnalyseArcade) */
   analyseArcade?: boolean;
+  /** Analyse maintenance (hors arcade) : Ryad, comptes Stats, direction et techniciens Nikito */
+  analyseMaintenance?: boolean;
   end?: boolean;
 }
 
@@ -74,6 +76,7 @@ const sections: { titre: string; items: NavItem[] }[] = [
       { to: '/gmao', label: 'Tableau de bord', featureCode: 'tableau_bord', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'admin_it'], proprietaireSeul: true, end: true },
       { to: '/gmao/stats', label: 'Stats', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], statsSeul: true },
       { to: '/gmao/analyse-arcade', label: 'Analyse arcade', roles: [], analyseArcade: true },
+      { to: '/gmao/analyse-maintenance', label: 'Analyse maintenance', roles: [], analyseMaintenance: true },
       { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
       { to: '/gmao/mon-parc', label: 'Mon parc', roles: ['manager_parc'] },
       { to: '/gmao/operations', label: 'Opérations', featureCode: 'interventions', badgeKey: 'operations', badgeTone: 'red', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
@@ -271,6 +274,7 @@ export function Sidebar({ user, roleAffiche, roleCode, realRoleCode, compact = f
                 (it.to === '/gmao/demandes-prestataires' && !!utilisateur?.lecture_demandes_prestataires) ||
                 (it.to === '/gmao/analyses-prestataires' && voitAnalysesPrestataires(utilisateur)) ||
                 (!!it.analyseArcade && voitAnalyseArcade(utilisateur)) ||
+                (!!it.analyseMaintenance && voitAnalyseMaintenance(utilisateur)) ||
                 (it.to === '/gmao/catalogue-karting' && karting)) &&
             (!it.featureCode || hasAccess(it.featureCode) || (!!it.gestionnaireCommandes && estGestionnaire)) &&
             (!it.proprietaireSeul || voitTableauDeBord(utilisateur)) &&

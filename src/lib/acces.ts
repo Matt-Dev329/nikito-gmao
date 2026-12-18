@@ -81,6 +81,16 @@ export function voitAnalyseArcade(
 }
 
 /**
+ * Analyse maintenance Nikito (hors arcade) : Ryad, comptes Stats, direction et
+ * techniciens Nikito (cf RPC maintenance_tickets_resolus).
+ */
+export function voitAnalyseMaintenance(
+  u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
+): boolean {
+  return voitStats(u) || u?.role_code === 'direction' || (u?.role_code === 'technicien' && u?.profil_technicien === 'nikito');
+}
+
+/**
  * Historique des tickets : chef d'équipe, direction, admin IT, directeurs de
  * parc et managers (chacun ses parcs, en lecture, cf RLS incidents).
  */

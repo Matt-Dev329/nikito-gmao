@@ -25,6 +25,7 @@ const SelectParcPage = page(() => import('@/pages/auth/SelectParcPage'), 'Select
 const TableauDeBord = page(() => import('@/pages/direction/TableauDeBord'), 'TableauDeBord');
 const PageStats = page(() => import('@/pages/stats/PageStats'), 'PageStats');
 const PageAnalyseArcade = page(() => import('@/pages/arcade/PageAnalyseArcade'), 'PageAnalyseArcade');
+const PageAnalyseMaintenance = page(() => import('@/pages/arcade/PageAnalyseArcade'), 'PageAnalyseMaintenance');
 const PageCatalogueReparation = page(() => import('@/pages/catalogue/PageCatalogueReparation'), 'PageCatalogueReparation');
 const Recurrences = page(() => import('@/pages/ryad/Recurrences'), 'Recurrences');
 const Operations = page(() => import('@/pages/technicien/Operations'), 'Operations');
@@ -149,6 +150,7 @@ export function App() {
           <Route path="operations" element={<Operations />} />
           <Route path="stats" element={<PageStats />} />
           <Route path="analyse-arcade" element={<PageAnalyseArcade />} />
+          <Route path="analyse-maintenance" element={<PageAnalyseMaintenance />} />
           <Route path="catalogue-reparation" element={<PageCatalogueReparation />} />
           <Route path="operations/:btNumero" element={<Intervention />} />
           <Route path="rapports" element={<PageRapportsReparation />} />

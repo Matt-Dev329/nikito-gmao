@@ -171,7 +171,9 @@ export function PageCatalogueReparation() {
 function ContenuCatalogue() {
   const { utilisateur } = useAuth();
   const proprietaire = voitTableauDeBord(utilisateur);
-  const { data, isLoading, error } = useFichesReparation();
+  const { data: toutes, isLoading, error } = useFichesReparation();
+  // Les fiches arcade ont leur propre page (Analyse arcade)
+  const data = useMemo(() => toutes?.filter((f) => (f.activite ?? '').toLowerCase() !== 'arcade'), [toutes]);
   const qc = useQueryClient();
   const toast = useToast();
   const [activite, setActivite] = useState('toutes');

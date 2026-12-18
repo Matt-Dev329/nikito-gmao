@@ -9,6 +9,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.0";
  * - POST { mode: "lot" } : pg_cron (chaque semaine) → le type d'équipement qui
  *   a de nouveaux cas (un par appel).
  * - POST { mode: "categorie", categorie_id } : bouton de Ryad (jeton contrôlé).
+ * - POST { mode: "arcade" } : pg_cron (chaque nuit) → fiches des bornes arcade
+ *   s'il y a de nouveaux cas (affichées dans « Analyse arcade »).
  */
 
 const corsHeaders = {
@@ -21,7 +23,7 @@ const repondre = (corps: unknown, status = 200) =>
 
 const MODELE = "claude-opus-5-5";
 
-const CONSIGNES = `Tu es le responsable technique de la maintenance des parcs de loisirs Nikito (laser game, bowling, Prison Island, karting, trampoline, mini-golf, sanitaires…).
+const CONSIGNES = `Tu es le responsable technique de la maintenance des parcs de loisirs Nikito (laser game, bowling, Prison Island, karting, trampoline, mini-golf, bornes arcade, sanitaires…).
 Tu rédiges le CATALOGUE DE RÉPARATION d'un type d'équipement : des fiches pour un technicien sur le terrain, à partir des réparations réellement faites (tickets résolus, bons d'intervention) et du catalogue de pièces de l'activité.
 LA FICHE DOIT ÊTRE SIMPLE ET CLAIRE : lisible en 30 secondes sur un téléphone.
 - Une fiche par PROBLÈME distinct, vu par le technicien (ex. « Pistolet ne s'allume pas », « Boule bloquée dans le retour »). Regroupe les cas qui décrivent la même chose avec d'autres mots. Pas de fiche pour un cas vide ou sans action utile.
@@ -36,6 +38,12 @@ LA FICHE DOIT ÊTRE SIMPLE ET CLAIRE : lisible en 30 secondes sur un téléphone
 - tickets : numéros (BT-… ou BI-…) des cas utilisés.
 - confiance : « faible » (1 ou 2 cas), « moyenne » (3 à 5), « elevee » (6 et plus, cohérents).
 - Fiches existantes : reprends leur « cle » dans cle_existante quand c'est le même problème, réécris-les au format simple. Respecte toujours la « note_de_ryad » (correction du chef d'équipe, prioritaire). Ne renvoie pas une fiche « refuse » sauf si la note demande une correction.`;
+
+/** Arcade : toutes les bornes sont dans un seul type d'équipement */
+const CONSIGNE_ARCADE = (activite: string | null) =>
+  (activite ?? "").trim().toLowerCase() === "arcade"
+    ? "Ce type regroupe toutes les bornes arcade (machines différentes). Fais une fiche par problème ; si un problème est propre à une machine, mets son nom dans le titre (ex. « Lucky pong : balles qui ne remontent pas »). Pense aux causes vues dans les cas : lecteur de carte SACOA, balles ou palets en trop / manquants / mauvais modèle, objets coincés, capteurs détachés, écran ou PC.\n"
+    : "";
 
 const SCHEMA = {
   type: "object",
@@ -119,7 +127,7 @@ async function traiterCategorie(service: any, categorieId: string): Promise<{ ca
     system: CONSIGNES,
     messages: [{
       role: "user",
-      content: `Type d'équipement : ${d.categorie} (activité ${d.activite ?? "?"}).\nDonnées :\n<donnees>\n${JSON.stringify(donnees)}\n</donnees>\nÉcris ou mets à jour les fiches du catalogue pour ce type d'équipement.`,
+      content: `Type d'équipement : ${d.categorie} (activité ${d.activite ?? "?"}).\n${CONSIGNE_ARCADE(d.activite)}Données :\n<donnees>\n${JSON.stringify(donnees)}\n</donnees>\nÉcris ou mets à jour les fiches du catalogue pour ce type d'équipement.`,
     }],
   });
   if (reponse.stop_reason === "refusal") throw new Error("Rédaction refusée");
@@ -192,6 +200,14 @@ Deno.serve(async (req: Request) => {
       if (autorise !== true) return repondre({ success: false, error: "Accès refusé" }, 403);
       if (typeof corps.categorie_id !== "string") return repondre({ success: false, error: "categorie_id requis" }, 400);
       return repondre({ success: true, ...(await traiterCategorie(service, corps.categorie_id)) });
+    }
+
+    if (corps.mode === "arcade") {
+      // Chaque nuit : bornes arcade, seulement s'il y a de nouveaux cas
+      const { data: categorieArcade, error: errArcade } = await service.rpc("categorie_arcade_a_traiter");
+      if (errArcade) throw errArcade;
+      if (!categorieArcade) return repondre({ success: true, termine: true });
+      return repondre({ success: true, termine: false, ...(await traiterCategorie(service, categorieArcade as string)) });
     }
 
     // Lot (cron ou bouton « Mettre à jour ») : uniquement les types d'équipement qui ont de nouveaux cas

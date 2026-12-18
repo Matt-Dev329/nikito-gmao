@@ -23,7 +23,13 @@ export interface TicketArcadeResolu {
   premier_coup: boolean;
   nb_interventions: number;
   minutes_intervention: number;
+  /** Maintenance Nikito : activité (Laser Game, Bowling…) et type d'équipement */
+  activite?: string | null;
+  categorie?: string | null;
 }
+
+/** Ticket résolu (arcade ou maintenance Nikito) */
+export type TicketResolu = TicketArcadeResolu;
 
 export type TypePanne =
   | 'lecteur'
@@ -93,7 +99,8 @@ export interface StatMachine {
   parc: string;
   pannes: number;
   derniere: string | null;
-  types: Partial<Record<TypePanne, number>>;
+  /** Répartition par groupe (type de panne pour l'arcade, activité pour la maintenance) */
+  types: Record<string, number>;
   delaiMoyenH: number | null;
   /** Nombre de jours moyen entre deux pannes (null si une seule panne) */
   intervalleMoyenJ: number | null;
@@ -122,7 +129,7 @@ export interface StatsArcade {
   /** Tous parcs/machines confondus : une panne tous les N jours */
   frequenceGlobaleJ: number | null;
   machines: StatMachine[];
-  parType: { type: TypePanne; n: number }[];
+  parType: { type: string; n: number }[];
   parParc: { parc: string; n: number }[];
   parMois: { mois: string; n: number }[];
 }
@@ -134,9 +141,9 @@ function mediane(v: number[]): number | null {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-export function calculerStats(tickets: TicketArcadeResolu[]): StatsArcade {
+export function calculerStats(tickets: TicketArcadeResolu[], groupe: (t: TicketArcadeResolu) => string = typePanne): StatsArcade {
   const machines = new Map<string, StatMachine>();
-  const parType = new Map<TypePanne, number>();
+  const parType = new Map<string, number>();
   const parParc = new Map<string, number>();
   const parMois = new Map<string, number>();
   const delais: number[] = [];
@@ -145,7 +152,7 @@ export function calculerStats(tickets: TicketArcadeResolu[]): StatsArcade {
   let minutes = 0;
 
   for (const t of tickets) {
-    const type = typePanne(t);
+    const type = groupe(t);
     parType.set(type, (parType.get(type) ?? 0) + 1);
     parParc.set(t.parc_code, (parParc.get(t.parc_code) ?? 0) + 1);
     const mois = (t.resolu_le ?? t.declare_le).slice(0, 7);
