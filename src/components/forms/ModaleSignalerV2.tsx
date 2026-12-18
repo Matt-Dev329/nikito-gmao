@@ -9,7 +9,7 @@ import { chargerToutesLesPages } from '@/lib/paginer';
 import { uploadPhotoControle } from '@/lib/uploadPhotoControle';
 import type { RoleUtilisateur } from '@/types/database';
 
-type Etape = 'parc' | 'categorie' | 'equipement' | 'doublon' | 'symptome' | 'photo' | 'recap' | 'succes';
+type Etape = 'parc' | 'categorie' | 'equipement' | 'doublon' | 'niveau1' | 'symptome' | 'photo' | 'recap' | 'succes';
 
 /** Ticket déjà en cours sur le même équipement (RPC tickets_en_cours_similaires) */
 interface TicketEnCours {
@@ -35,6 +35,8 @@ interface EquipementItem {
   libelle: string;
   photo_url: string | null;
   zone_nom: string | null;
+  /** Fiche technique arcade liée (dépannage niveau 1) ; null si la borne n'en a pas */
+  fiche_arcade_id: string | null;
 }
 
 interface Symptome {
@@ -162,17 +164,24 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
   const [resultPriorite, setResultPriorite] = useState<string | null>(null);
   const [resultValidation, setResultValidation] = useState<string | null>(null);
   const [resultRegroupe, setResultRegroupe] = useState(false);
+  const [resultNiveau1Resolu, setResultNiveau1Resolu] = useState(false);
   const [recherche, setRecherche] = useState('');
   const [doublons, setDoublons] = useState<TicketEnCours[]>([]);
 
+  /** Étape suivant le choix d'équipement : dépannage niveau 1 si la borne a une fiche, sinon symptôme */
+  const etapeApresDoublon = useCallback(
+    (eq: EquipementItem | null): Etape => (eq?.fiche_arcade_id ? 'niveau1' : 'symptome'),
+    []
+  );
+
   // Équipement choisi : s'il a déjà un ticket en cours, on le montre avant de continuer
   const apresEquipement = useCallback(
-    async (equipementId: string | null, categorieId: string) => {
+    async (eq: EquipementItem | null, categorieId: string) => {
       setRecherche('');
       if (parcId) {
         const { data } = await supabase.rpc('tickets_en_cours_similaires', {
           p_parc_id: parcId,
-          p_equipement_id: equipementId,
+          p_equipement_id: eq?.id ?? null,
           p_categorie_id: categorieId,
         });
         if (data && data.length > 0) {
@@ -182,9 +191,9 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
         }
       }
       setDoublons([]);
-      setEtape('symptome');
+      setEtape(etapeApresDoublon(eq));
     },
-    [parcId]
+    [parcId, etapeApresDoublon]
   );
 
   useEffect(() => {
@@ -194,6 +203,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
     setSubmitError(null);
     setResultBt(null);
     setResultRegroupe(false);
+    setResultNiveau1Resolu(false);
     setResultPriorite(null);
     setResultValidation(null);
     setRecherche('');
@@ -226,6 +236,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
     setSubmitError(null);
     setResultBt(null);
     setResultRegroupe(false);
+    setResultNiveau1Resolu(false);
     if (parcId) {
       setEtape('categorie');
     } else {
@@ -241,7 +252,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
   }, [propParcId, userCtx]);
 
   const goBack = useCallback(() => {
-    if (etape === 'doublon') {
+    if (etape === 'doublon' || etape === 'niveau1') {
       setEtape('equipement');
       return;
     }
@@ -254,7 +265,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
     }
   }, [etape, STEPS, onClose]);
 
-  const currentStepNum = STEPS.indexOf(etape === 'doublon' ? 'equipement' : etape) + 1;
+  const currentStepNum = STEPS.indexOf(etape === 'doublon' || etape === 'niveau1' ? 'equipement' : etape) + 1;
   const totalSteps = STEPS.length;
 
   const handleSubmit = useCallback(async () => {
@@ -336,6 +347,28 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
     setSubmitting(false);
   }, [parcId, state, userCtx, via, modeExpert]);
 
+  // Dépannage niveau 1 réussi : on journalise (sans incident) puis on affiche l'écran de succès.
+  const handleResoudreNiveau1 = useCallback(async () => {
+    if (!state.equipement || !userCtx) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    const { error } = await supabase.rpc('arcade_resoudre_niveau1', {
+      p_equipement_id: state.equipement.id,
+      p_resolu_par_id: userCtx.userId,
+    });
+    setSubmitting(false);
+    if (error) {
+      setSubmitError("Impossible d'enregistrer la résolution — réessaie dans un instant");
+      return;
+    }
+    setResultBt(null);
+    setResultRegroupe(false);
+    setResultPriorite(null);
+    setResultValidation(null);
+    setResultNiveau1Resolu(true);
+    setEtape('succes');
+  }, [state.equipement, userCtx]);
+
   if (!open) return null;
 
   if (!userCtx) {
@@ -351,6 +384,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
     categorie: "Qu'est-ce qui pose probleme ?",
     equipement: 'Lequel exactement ?',
     doublon: 'Déjà signalé ?',
+    niveau1: "Essayez d'abord ceci",
     symptome: "Qu'observez-vous ?",
     photo: 'Prenez une photo',
     recap: "Verifiez avant d'envoyer",
@@ -408,7 +442,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
               categorie={state.categorie}
               recherche={recherche}
               onRecherche={setRecherche}
-              onSelect={(eq) => { update({ equipement: eq, equipementManquantLabel: null }); void apresEquipement(eq.id, state.categorie!.id); }}
+              onSelect={(eq) => { update({ equipement: eq, equipementManquantLabel: null }); void apresEquipement(eq, state.categorie!.id); }}
               onManquant={(label) => { update({ equipement: null, equipementManquantLabel: label }); void apresEquipement(null, state.categorie!.id); }}
             />
           )}
@@ -416,8 +450,16 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
             <EtapeDoublon
               tickets={doublons}
               connecte={!!userCtx && !userCtx.isStaff}
-              onContinuer={() => setEtape('symptome')}
+              onContinuer={() => setEtape(etapeApresDoublon(state.equipement))}
               onFermer={onClose}
+            />
+          )}
+          {etape === 'niveau1' && state.equipement?.fiche_arcade_id && (
+            <EtapeNiveau1
+              ficheId={state.equipement.fiche_arcade_id}
+              onResolu={() => void handleResoudreNiveau1()}
+              onNonResolu={() => setEtape('symptome')}
+              resolution={submitting}
             />
           )}
           {etape === 'symptome' && state.categorie && (
@@ -455,6 +497,7 @@ export function ModaleSignalerV2({ open, onClose, via, parcId: propParcId, modeE
               prioriteCode={resultPriorite}
               validationManager={resultValidation}
               regroupe={resultRegroupe}
+              niveau1Resolu={resultNiveau1Resolu}
               onNouveau={resetFlow}
               onRetour={onClose}
             />
@@ -507,6 +550,7 @@ interface EquipementKartingStaff {
   categorie_id: string;
   categorie_nom: string;
   criticite_defaut: string;
+  fiche_arcade_id: string | null;
 }
 
 /** Équipements karting du parc, pour le staff autorisé (connecté par code PIN, sans compte) */
@@ -682,6 +726,7 @@ function EtapeEquipement({
       void equipementsKartingStaff(staffKartingId, parcId).then((rows) => {
         setEquipements(rows.filter((r) => r.categorie_id === categorie.id).map((r) => ({
           id: r.id, code: r.code, libelle: r.libelle, photo_url: r.photo_url, zone_nom: r.zone_nom,
+          fiche_arcade_id: r.fiche_arcade_id ?? null,
         })));
         setLoading(false);
       });
@@ -690,7 +735,7 @@ function EtapeEquipement({
     chargerToutesLesPages<any>((debut, fin) =>
       supabase
         .from('equipements')
-        .select('id, code, libelle, photo_url, zones!left(nom, ordre)')
+        .select('id, code, libelle, photo_url, fiche_arcade_id, zones!left(nom, ordre)')
         .eq('parc_id', parcId)
         .eq('categorie_id', categorie.id)
         .eq('statut', 'actif')
@@ -703,6 +748,7 @@ function EtapeEquipement({
           setEquipements(data.map((e: any) => ({
             id: e.id, code: e.code, libelle: e.libelle, photo_url: e.photo_url,
             zone_nom: e.zones?.nom ?? null,
+            fiche_arcade_id: e.fiche_arcade_id ?? null,
           })));
         }
         setLoading(false);
@@ -1401,6 +1447,166 @@ function EtapeRecap({
   );
 }
 
+// ─── Step 2bis: Niveau 1 (dépannage de 1re ligne) ──────────────
+
+interface FicheArcade {
+  modele: string;
+  but_du_jeu: string | null;
+  utilisation: string | null;
+  etapes_niveau1: { ordre: number; texte: string }[];
+}
+
+function EtapeNiveau1({
+  ficheId,
+  onResolu,
+  onNonResolu,
+  resolution,
+}: {
+  ficheId: string;
+  onResolu: () => void;
+  onNonResolu: () => void;
+  /** Enregistrement de la résolution en cours */
+  resolution: boolean;
+}) {
+  const [fiche, setFiche] = useState<FicheArcade | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [coches, setCoches] = useState<Set<number>>(new Set());
+  const [infosOuvertes, setInfosOuvertes] = useState(false);
+
+  useEffect(() => {
+    let actif = true;
+    setLoading(true);
+    supabase
+      .from('arcade_fiches_techniques')
+      .select('modele, but_du_jeu, utilisation, etapes_niveau1')
+      .eq('id', ficheId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!actif) return;
+        if (data) {
+          const etapes = Array.isArray(data.etapes_niveau1)
+            ? (data.etapes_niveau1 as { ordre: number; texte: string }[]).slice().sort((a, b) => a.ordre - b.ordre)
+            : [];
+          setFiche({ modele: data.modele, but_du_jeu: data.but_du_jeu, utilisation: data.utilisation, etapes_niveau1: etapes });
+        }
+        setLoading(false);
+      });
+    return () => { actif = false; };
+  }, [ficheId]);
+
+  const toggle = (ordre: number) => {
+    setCoches((prev) => {
+      const next = new Set(prev);
+      if (next.has(ordre)) next.delete(ordre); else next.add(ordre);
+      return next;
+    });
+  };
+
+  if (loading) return <Loading />;
+
+  if (!fiche) {
+    // Fiche introuvable : on ne bloque pas le signalement
+    return (
+      <div className="p-4 pb-24">
+        <div className="text-sm text-dim text-center py-8">Fiche de dépannage indisponible.</div>
+        <button
+          onClick={onNonResolu}
+          className="w-full rounded-xl py-3.5 text-sm font-bold min-h-[56px] bg-gradient-to-r from-[#E85A9B] to-[#5DE5FF] text-white"
+        >
+          Continuer le signalement
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 pb-28">
+      <div className="bg-[#5DE5FF]/10 border border-[#5DE5FF]/25 rounded-xl p-3.5 mb-4">
+        <div className="text-[13px] text-white font-semibold">
+          {'\u{1F6E0}\u{FE0F}'} Avant de créer un ticket, essaie ces gestes simples
+        </div>
+        <div className="text-[12px] text-dim mt-1">
+          La plupart des pannes d'arcade se règlent en 1 minute. Si ça repart, aucun ticket n'est créé.
+        </div>
+      </div>
+
+      {(fiche.but_du_jeu || fiche.utilisation) && (
+        <div className="mb-4">
+          <button
+            onClick={() => setInfosOuvertes((v) => !v)}
+            className="w-full flex items-center justify-between bg-[#131836] border border-white/[0.08] rounded-xl px-3.5 py-3 text-left min-h-[48px]"
+          >
+            <span className="text-[12px] text-dim">À propos de « {fiche.modele} »</span>
+            <span className="text-dim text-lg leading-none">{infosOuvertes ? '\u2212' : '+'}</span>
+          </button>
+          {infosOuvertes && (
+            <div className="bg-[#0a0e27] border border-white/[0.06] border-t-0 rounded-b-xl px-3.5 py-3 -mt-1 space-y-2">
+              {fiche.but_du_jeu && (
+                <div>
+                  <div className="text-[10px] text-dim uppercase tracking-wider mb-0.5">But du jeu</div>
+                  <div className="text-[12px] text-text">{fiche.but_du_jeu}</div>
+                </div>
+              )}
+              {fiche.utilisation && (
+                <div>
+                  <div className="text-[10px] text-dim uppercase tracking-wider mb-0.5">Utilisation</div>
+                  <div className="text-[12px] text-text">{fiche.utilisation}</div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="text-[10px] text-dim uppercase tracking-wider px-1 mb-2">Dépannage niveau 1</div>
+      <div className="flex flex-col gap-2 mb-5">
+        {fiche.etapes_niveau1.map((e) => (
+          <button
+            key={e.ordre}
+            onClick={() => toggle(e.ordre)}
+            className={cn(
+              'flex items-start gap-3 text-left bg-[#131836] border rounded-xl p-3.5 transition-colors min-h-[56px]',
+              coches.has(e.ordre) ? 'border-[#4DD09E]/50' : 'border-white/[0.08]'
+            )}
+          >
+            <span
+              className={cn(
+                'mt-0.5 w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 text-[13px] font-bold',
+                coches.has(e.ordre) ? 'bg-[#4DD09E]/20 text-[#4DD09E]' : 'bg-white/[0.06] text-dim'
+              )}
+            >
+              {coches.has(e.ordre) ? '\u2713' : e.ordre}
+            </span>
+            <span className={cn('text-[13px] leading-snug', coches.has(e.ordre) ? 'text-dim line-through' : 'text-text')}>
+              {e.texte}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="sticky bottom-0 bg-[#0a0e27]/95 backdrop-blur-xl border-t border-white/[0.06] p-4 -mx-4 flex flex-col gap-2.5" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}>
+        <button
+          onClick={onResolu}
+          disabled={resolution}
+          className={cn(
+            'w-full rounded-xl py-3.5 text-sm font-bold min-h-[56px]',
+            resolution ? 'bg-white/10 text-dim' : 'bg-[#4DD09E]/20 text-[#4DD09E] border border-[#4DD09E]/40 active:scale-[0.98]'
+          )}
+        >
+          {resolution ? 'Enregistrement...' : '\u2705 Problème résolu'}
+        </button>
+        <button
+          onClick={onNonResolu}
+          disabled={resolution}
+          className="w-full rounded-xl py-3.5 text-sm font-semibold min-h-[56px] bg-[#131836] border border-white/[0.08] text-dim active:scale-[0.98]"
+        >
+          Essayé, non résolu → signaler
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Step 6: Succes ────────────────────────────────────────────
 
 function EtapeDoublon({
@@ -1511,6 +1717,7 @@ function EtapeSucces({
   prioriteCode,
   validationManager,
   regroupe,
+  niveau1Resolu,
   onNouveau,
   onRetour,
 }: {
@@ -1518,6 +1725,8 @@ function EtapeSucces({
   prioriteCode: string | null;
   validationManager: string | null;
   regroupe: boolean;
+  /** Panne réglée au dépannage niveau 1 : aucun incident créé, simple journalisation */
+  niveau1Resolu: boolean;
   onNouveau: () => void;
   onRetour: () => void;
 }) {
@@ -1527,6 +1736,38 @@ function EtapeSucces({
   const isBloquant = prioriteCode === 'bloquant';
   const isMajeur = prioriteCode === 'majeur';
   const needsApproval = validationManager === 'en_attente';
+
+  if (niveau1Resolu) {
+    return (
+      <div className="flex flex-col items-center justify-center p-6 py-16 text-center">
+        <div
+          className={cn(
+            'w-24 h-24 rounded-full flex items-center justify-center mb-6 transition-all duration-500 bg-[#4DD09E]/20',
+            showCheck ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
+          )}
+        >
+          <svg
+            className={cn('w-12 h-12 transition-all duration-500', showCheck ? 'scale-100' : 'scale-0')}
+            viewBox="0 0 24 24" fill="none" stroke="#4DD09E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+          >
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
+        </div>
+        <div className="text-2xl font-bold text-white mb-2">Réglé sur place {'\u{1F389}'}</div>
+        <div className="text-sm text-dim mb-6 max-w-[320px]">
+          Bien joué : la panne a été réglée au niveau 1, aucun ticket n'est créé. Le geste est enregistré pour le suivi.
+        </div>
+        <div className="flex flex-col gap-3 w-full max-w-[320px]">
+          <button onClick={onNouveau} className="bg-gradient-to-r from-[#E85A9B] to-[#5DE5FF] text-white py-4 rounded-2xl text-sm font-bold active:scale-95 min-h-[56px]">
+            Nouveau signalement
+          </button>
+          <button onClick={onRetour} className="bg-[#131836] border border-white/[0.08] text-dim py-3.5 rounded-xl text-sm min-h-[48px]">
+            Fermer
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center justify-center p-6 py-16 text-center">
