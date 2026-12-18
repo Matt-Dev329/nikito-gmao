@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/lib/supabase';
 import { BoutonCatalogueKarting } from '@/components/karting/BoutonCatalogueKarting';
 import { useParcs, useCategoriesEquipement, useZonesParc, useModifierEquipement } from '@/hooks/queries/useReferentiel';
 import type { EquipementAvecJoins, StatutEquipement } from '@/types/database';
@@ -109,6 +110,8 @@ function VueDetail({
 
       {eq.categories_equipement?.nom === 'Karting kart' && <BoutonCatalogueKarting className="mb-5" />}
 
+      <FicheArcadeConsultation equipementId={eq.id} />
+
       <div className="bg-bg-deep rounded-[10px] p-3.5 mb-5 border border-white/[0.04]">
         <div className="text-[11px] text-dim tracking-[1.2px] uppercase mb-2">Historique</div>
         <div className="text-[12px] text-faint">
@@ -150,6 +153,77 @@ function InfoCell({ label, value, danger }: { label: string; value: string; dang
     <div className="bg-bg-deep rounded-[10px] p-2.5 px-3.5">
       <div className="text-[10px] text-dim uppercase tracking-wider">{label}</div>
       <div className={cn('text-[13px] mt-0.5', danger ? 'text-red font-semibold' : 'text-text')}>{value}</div>
+    </div>
+  );
+}
+
+interface FicheArcadeData {
+  modele: string;
+  but_du_jeu: string | null;
+  utilisation: string | null;
+  etapes_niveau1: { ordre: number; texte: string }[];
+}
+
+/** Fiche technique arcade (dépannage niveau 1), en lecture seule, si la borne en a une. */
+function FicheArcadeConsultation({ equipementId }: { equipementId: string }) {
+  const [fiche, setFiche] = useState<FicheArcadeData | null>(null);
+
+  useEffect(() => {
+    let actif = true;
+    void supabase
+      .from('equipements')
+      .select('arcade_fiches_techniques(modele, but_du_jeu, utilisation, etapes_niveau1)')
+      .eq('id', equipementId)
+      .maybeSingle()
+      .then(({ data }: { data: any }) => {
+        if (!actif) return;
+        const f = data?.arcade_fiches_techniques ?? null;
+        if (f) {
+          const etapes = Array.isArray(f.etapes_niveau1)
+            ? (f.etapes_niveau1 as { ordre: number; texte: string }[]).slice().sort((a, b) => a.ordre - b.ordre)
+            : [];
+          setFiche({ modele: f.modele, but_du_jeu: f.but_du_jeu, utilisation: f.utilisation, etapes_niveau1: etapes });
+        }
+      });
+    return () => { actif = false; };
+  }, [equipementId]);
+
+  if (!fiche) return null;
+
+  return (
+    <div className="bg-bg-deep rounded-[10px] p-3.5 mb-5 border border-nikito-cyan/15">
+      <div className="flex items-center gap-2 mb-2">
+        <span className="text-base">{'\u{1F6E0}\u{FE0F}'}</span>
+        <div className="text-[11px] text-dim tracking-[1.2px] uppercase">Dépannage niveau 1 — {fiche.modele}</div>
+      </div>
+      {(fiche.but_du_jeu || fiche.utilisation) && (
+        <div className="space-y-1.5 mb-3">
+          {fiche.but_du_jeu && (
+            <div>
+              <div className="text-[10px] text-dim uppercase tracking-wider">But du jeu</div>
+              <div className="text-[12px] text-text">{fiche.but_du_jeu}</div>
+            </div>
+          )}
+          {fiche.utilisation && (
+            <div>
+              <div className="text-[10px] text-dim uppercase tracking-wider">Utilisation</div>
+              <div className="text-[12px] text-text">{fiche.utilisation}</div>
+            </div>
+          )}
+        </div>
+      )}
+      {fiche.etapes_niveau1.length > 0 && (
+        <ol className="flex flex-col gap-1.5">
+          {fiche.etapes_niveau1.map((e) => (
+            <li key={e.ordre} className="flex items-start gap-2.5">
+              <span className="mt-0.5 w-5 h-5 rounded-md bg-nikito-cyan/15 text-nikito-cyan text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+                {e.ordre}
+              </span>
+              <span className="text-[12px] text-text leading-snug">{e.texte}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
