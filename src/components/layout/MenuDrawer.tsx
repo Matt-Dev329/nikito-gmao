@@ -14,7 +14,6 @@ interface MenuDrawerProps {
 }
 
 const menuItems: { to: string; label: string; icon: string; roles?: string[]; proprietaireSeul?: boolean; statsSeul?: boolean; analysePannes?: boolean }[] = [
-  { to: '/gmao', label: 'Tableau de bord', icon: '📊', proprietaireSeul: true },
   { to: '/gmao/stats', label: 'Stats', icon: '📈', statsSeul: true },
   { to: '/gmao/analyses', label: 'Analyse des pannes', icon: '📊', analysePannes: true },
   { to: '/gmao/procedures', label: 'Procédures', icon: '🚨' },

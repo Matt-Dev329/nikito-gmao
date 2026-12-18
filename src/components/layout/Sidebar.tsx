@@ -71,7 +71,6 @@ const sections: { titre: string; items: NavItem[] }[] = [
   {
     titre: 'Pilotage',
     items: [
-      { to: '/gmao', label: 'Tableau de bord', featureCode: 'tableau_bord', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'admin_it'], proprietaireSeul: true, end: true },
       { to: '/gmao/stats', label: 'Stats', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], statsSeul: true },
       { to: '/gmao/analyses', label: 'Analyse des pannes', roles: [], analysePannes: true },
       { to: '/gmao/procedures', label: 'Procédures', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
@@ -91,9 +90,7 @@ const sections: { titre: string; items: NavItem[] }[] = [
       { to: '/gmao/demandes-prestataires', label: 'Demandes prestataires', roles: ROLES_DEMANDES_PRESTA },
       { to: '/gmao/formations-personnel', label: 'Formations du personnel', roles: ROLES_PILOTAGE },
       { to: '/gmao/equipements', label: 'Équipements', featureCode: 'equipements', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
-      { to: '/gmao/recurrences', label: 'Récurrences', featureCode: 'recurrences', badgeKey: 'recurrences', badgeTone: 'red', roles: ROLES_ANALYSE_CAUSES },
       { to: '/gmao/cinq-pourquoi', label: '5 Pourquoi', featureCode: 'cinq_pourquoi', badgeKey: 'cinqPourquoi', badgeTone: 'amber', roles: ROLES_ANALYSE_CAUSES },
-      { to: '/gmao/certifications', label: 'Certifications', featureCode: 'certifications', roles: ROLES_PILOTAGE },
       { to: '/gmao/preventif', label: 'Préventif', featureCode: 'preventif', roles: ROLES_PILOTAGE },
       { to: '/gmao/mises-a-jour', label: 'MAJ Laser Game', roles: ROLES_PILOTAGE },
       { to: '/gmao/blesses', label: 'Blessés', roles: ROLES_BLESSES },

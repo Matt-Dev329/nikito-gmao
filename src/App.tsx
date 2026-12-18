@@ -12,7 +12,7 @@ import { rattacherAbonnementPush } from '@/lib/push';
 import { useDeconnexionInactivite } from '@/hooks/useDeconnexionInactivite';
 import { useEffectiveRole } from '@/hooks/useViewAs';
 import { GardeAcces, GardeFonction } from '@/components/auth/GardeAcces';
-import { ROLES_ANALYSE_CAUSES, ROLES_PILOTAGE, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_ANALYSE_CAUSES, ROLES_PILOTAGE } from '@/lib/acces';
 
 // Helper : lazy-load d'un export nommé
 function page<T extends Record<string, unknown>>(factory: () => Promise<T>, name: keyof T) {
@@ -98,9 +98,8 @@ function AccueilParRole() {
   if (role === 'technicien') return <Navigate to="/gmao/operations" replace />;
   if (role === 'staff_operationnel') return <Navigate to="/staff/controle-ouverture" replace />;
   if (role === 'consultation_arcade') return <Navigate to="/arcade" replace />;
-  // Tableau de bord : Ryad uniquement ; les autres arrivent sur Opérations
-  if (!voitTableauDeBord(utilisateur)) return <Navigate to="/gmao/operations" replace />;
-  return <TableauDeBord />;
+  // Tableau de bord retiré du menu (demande de Ryad) : tout le monde arrive sur Opérations
+  return <Navigate to="/gmao/operations" replace />;
 }
 
 function ChargementPage() {
@@ -151,6 +150,7 @@ export function App() {
           <Route path="operations" element={<Operations />} />
           <Route path="stats" element={<PageStats />} />
           <Route path="analyses" element={<PageAnalyses />} />
+          <Route path="tableau-de-bord" element={<TableauDeBord />} />
           <Route path="procedures" element={<PageProcedures />} />
           <Route path="analyse-arcade" element={<Navigate to="/gmao/analyses?type=arcade" replace />} />
           <Route path="analyse-maintenance" element={<Navigate to="/gmao/analyses?type=maintenance" replace />} />

@@ -53,7 +53,6 @@ const pilotageItems: DrawerItem[] = [
   { to: '/gmao/demandes-prestataires', label: 'Demandes prestataires', iconLabel: 'Demandes prestataires', roles: ROLES_DEMANDES_PRESTA },
   { to: '/gmao/formations-personnel', label: 'Formations du personnel', iconLabel: 'Formations du personnel', roles: ROLES_PILOTAGE },
   { to: '/gmao/equipements', label: 'Equipements', iconLabel: 'Équipements', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
-  { to: '/gmao/recurrences', label: 'Recurrences', iconLabel: 'Récurrences', roles: ROLES_ANALYSE_CAUSES },
   { to: '/gmao/cinq-pourquoi', label: '5 Pourquoi', iconLabel: '5 Pourquoi', roles: ROLES_ANALYSE_CAUSES },
   { to: '/gmao/stock', label: 'Stock', iconLabel: 'Stock', roles: ROLES_STOCK, gestionnaireCommandes: true },
   { to: '/gmao/catalogue-karting', label: 'Catalogue karting', iconLabel: 'Stock', roles: ['direction', 'chef_maintenance', 'admin_it'] },
@@ -61,7 +60,6 @@ const pilotageItems: DrawerItem[] = [
   { to: '/gmao/preventif', label: 'Preventif', iconLabel: 'Préventif', roles: ROLES_PILOTAGE },
   { to: '/gmao/mises-a-jour', label: 'MAJ Laser Game', iconLabel: 'Préventif', roles: ROLES_PILOTAGE },
   { to: '/gmao/blesses', label: 'Blessés', iconLabel: 'Préventif', roles: ROLES_BLESSES },
-  { to: '/gmao/certifications', label: 'Certifications', iconLabel: 'Certifications', roles: ROLES_PILOTAGE },
   { to: '/gmao/conformite', label: 'Conformite', iconLabel: 'Conformité', roles: ['direction', 'admin_it', 'chef_maintenance', 'directeur_parc', 'manager_parc'] },
   { to: '/gmao/controles-historique', label: 'Historique contrôles', iconLabel: 'Contrôles', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
 ];
