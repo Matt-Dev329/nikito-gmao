@@ -76,7 +76,7 @@ export function voitStats(u: { email?: string | null; acces_stats?: boolean } | 
 export const ROLES_HISTORIQUES: string[] = ['direction', 'chef_maintenance', 'directeur_parc', 'admin_it', 'manager_parc'];
 
 /** Historique des commandes : chef d'équipe (tout), directeurs de parc et managers (leurs parcs, en lecture) */
-export const ROLES_HISTORIQUE_COMMANDES: string[] = ['chef_maintenance', 'directeur_parc', 'manager_parc'];
+export const ROLES_HISTORIQUE_COMMANDES: string[] = ['chef_maintenance', 'direction', 'directeur_parc', 'manager_parc'];
 
 /** Bons d'intervention : techniciens et chef d'équipe (direction et admin IT compris) */
 export const ROLES_BONS: RoleUtilisateur[] = ['direction', 'chef_maintenance', 'technicien', 'admin_it'];
