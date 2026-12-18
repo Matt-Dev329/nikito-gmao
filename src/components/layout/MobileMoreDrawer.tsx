@@ -36,6 +36,7 @@ interface DrawerItem {
 const pilotageItems: DrawerItem[] = [
   { to: '/gmao/stats', label: 'Stats', iconLabel: 'Tableau de bord', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], statsSeul: true },
   { to: '/gmao/analyses', label: 'Analyse des pannes', iconLabel: 'Analyse des pannes', roles: [], analysePannes: true },
+  { to: '/gmao/procedures', label: 'Procédures', iconLabel: 'Procédures', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
   { to: '/gmao/catalogue-reparation', label: 'Catalogue de réparation', iconLabel: 'Manuels', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
   { to: '/gmao/mon-parc', label: 'Mon parc', iconLabel: 'Mon parc', roles: ['manager_parc'] },
   { to: '/gmao/historique-tickets', label: 'Historique des tickets', iconLabel: 'Historique des tickets', roles: ROLES_HISTORIQUES },
@@ -61,7 +62,6 @@ const pilotageItems: DrawerItem[] = [
   { to: '/gmao/mises-a-jour', label: 'MAJ Laser Game', iconLabel: 'Préventif', roles: ROLES_PILOTAGE },
   { to: '/gmao/blesses', label: 'Blessés', iconLabel: 'Préventif', roles: ROLES_BLESSES },
   { to: '/gmao/certifications', label: 'Certifications', iconLabel: 'Certifications', roles: ROLES_PILOTAGE },
-  { to: '/gmao/procedures', label: 'Procédures', iconLabel: 'Procédures', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
   { to: '/gmao/conformite', label: 'Conformite', iconLabel: 'Conformité', roles: ['direction', 'admin_it', 'chef_maintenance', 'directeur_parc', 'manager_parc'] },
   { to: '/gmao/controles-historique', label: 'Historique contrôles', iconLabel: 'Contrôles', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
 ];
