@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionUtile, calculerStats, formatDelai, typePanne, type TicketArcadeResolu } from './arcadeAnalyse';
+import { actionUtile, calculerStats, formatDelai, formatFrequence, intervalleMoyenJours, typePanne, type TicketArcadeResolu } from './arcadeAnalyse';
 
 const base: TicketArcadeResolu = {
   id: '1',
@@ -62,5 +62,19 @@ describe('actionUtile / formatDelai', () => {
     expect(formatDelai(null)).toBe('—');
     expect(formatDelai(3)).toBe('3 h');
     expect(formatDelai(72)).toBe('3 j');
+  });
+});
+
+describe('fréquence des pannes', () => {
+  it('calcule les jours moyens entre deux pannes, doublons du jour fusionnés', () => {
+    expect(intervalleMoyenJours(['2026-11-01T10:00:00Z'])).toBeNull();
+    expect(intervalleMoyenJours(['2026-11-01T10:00:00Z', '2026-11-01T15:00:00Z', '2026-11-11T10:00:00Z', '2026-11-21T10:00:00Z'])).toBeCloseTo(10);
+  });
+  it('affiche une fréquence lisible', () => {
+    expect(formatFrequence(null)).toBe('—');
+    expect(formatFrequence(0.5)).toBe('2 fois par jour');
+    expect(formatFrequence(1)).toBe('tous les jours');
+    expect(formatFrequence(12.4)).toBe('tous les 12 j');
+    expect(formatFrequence(90)).toBe('tous les 3 mois');
   });
 });

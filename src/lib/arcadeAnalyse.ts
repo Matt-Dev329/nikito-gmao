@@ -95,7 +95,22 @@ export interface StatMachine {
   derniere: string | null;
   types: Partial<Record<TypePanne, number>>;
   delaiMoyenH: number | null;
+  /** Nombre de jours moyen entre deux pannes (null si une seule panne) */
+  intervalleMoyenJ: number | null;
   tickets: TicketArcadeResolu[];
+}
+
+/**
+ * Jours moyens entre deux pannes, à partir des dates de signalement.
+ * Les signalements à moins de 24 h d'intervalle comptent comme la même panne
+ * (doublons, ou panne qui revient le jour même).
+ */
+export function intervalleMoyenJours(dates: string[]): number | null {
+  const t = dates.map((d) => new Date(d).getTime()).filter(Number.isFinite).sort((a, b) => a - b);
+  const pannes: number[] = [];
+  for (const x of t) if (pannes.length === 0 || x - pannes[pannes.length - 1] >= 86_400_000) pannes.push(x);
+  if (pannes.length < 2) return null;
+  return (pannes[pannes.length - 1] - pannes[0]) / 86_400_000 / (pannes.length - 1);
 }
 
 export interface StatsArcade {
@@ -104,6 +119,8 @@ export interface StatsArcade {
   delaiMedianH: number | null;
   tauxPremierCoup: number | null;
   minutesIntervention: number;
+  /** Tous parcs/machines confondus : une panne tous les N jours */
+  frequenceGlobaleJ: number | null;
   machines: StatMachine[];
   parType: { type: TypePanne; n: number }[];
   parParc: { parc: string; n: number }[];
@@ -143,7 +160,7 @@ export function calculerStats(tickets: TicketArcadeResolu[]): StatsArcade {
 
     let m = machines.get(t.equipement_id);
     if (!m) {
-      m = { equipement_id: t.equipement_id, nom: nomMachine(t), code: t.equipement_code, parc: t.parc_code, pannes: 0, derniere: null, types: {}, delaiMoyenH: null, tickets: [] };
+      m = { equipement_id: t.equipement_id, nom: nomMachine(t), code: t.equipement_code, parc: t.parc_code, pannes: 0, derniere: null, types: {}, delaiMoyenH: null, intervalleMoyenJ: null, tickets: [] };
       machines.set(t.equipement_id, m);
     }
     m.pannes += 1;
@@ -156,11 +173,16 @@ export function calculerStats(tickets: TicketArcadeResolu[]): StatsArcade {
   for (const m of machines.values()) {
     const d = m.tickets.map(heuresResolution).filter((x): x is number => x !== null);
     m.delaiMoyenH = d.length ? d.reduce((a, b) => a + b, 0) / d.length : null;
+    m.intervalleMoyenJ = intervalleMoyenJours(m.tickets.map((t) => t.declare_le));
     m.tickets.sort((a, b) => (b.resolu_le ?? b.declare_le).localeCompare(a.resolu_le ?? a.declare_le));
   }
 
+  const dates = tickets.map((t) => new Date(t.declare_le).getTime()).filter(Number.isFinite);
+  const etendueJ = dates.length > 1 ? (Math.max(...dates) - Math.min(...dates)) / 86_400_000 : 0;
+
   return {
     total: tickets.length,
+    frequenceGlobaleJ: tickets.length > 1 && etendueJ > 0 ? etendueJ / (tickets.length - 1) : null,
     machinesTouchees: machines.size,
     delaiMedianH: mediane(delais),
     tauxPremierCoup: avecIntervention ? premierCoup / avecIntervention : null,
@@ -186,4 +208,14 @@ export function formatDelai(h: number | null): string {
   if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`;
   if (h < 48) return `${Math.round(h)} h`;
   return `${(h / 24).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} j`;
+}
+
+/** Fréquence lisible : « tous les 12 j », « tous les 2 mois » */
+export function formatFrequence(j: number | null): string {
+  if (j === null) return '—';
+  if (j <= 0) return '—';
+  if (j < 1) return `${Math.round(1 / j)} fois par jour`;
+  if (Math.round(j) <= 1) return 'tous les jours';
+  if (j < 60) return `tous les ${Math.round(j)} j`;
+  return `tous les ${(j / 30).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} mois`;
 }

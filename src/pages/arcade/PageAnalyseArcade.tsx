@@ -10,6 +10,7 @@ import {
   actionUtile,
   calculerStats,
   formatDelai,
+  formatFrequence,
   nomMachine,
   typePanne,
   type StatMachine,
@@ -172,8 +173,13 @@ function OngletStats({ stats, onMachine }: { stats: ReturnType<typeof calculerSt
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <Carte titre="Tickets résolus" valeur={String(stats.total)} detail={`${stats.machinesTouchees} machines concernées`} />
+        <Carte
+          titre="Une panne arcade"
+          valeur={formatFrequence(stats.frequenceGlobaleJ)}
+          detail="toutes machines confondues"
+        />
         <Carte titre="Machines à 3 pannes ou +" valeur={String(recidivistes)} detail="à surveiller en priorité" />
         <Carte titre="Délai médian de résolution" valeur={formatDelai(stats.delaiMedianH)} detail="du signalement à la clôture" />
         <Carte
@@ -202,6 +208,7 @@ function OngletStats({ stats, onMachine }: { stats: ReturnType<typeof calculerSt
                         {n > 1 ? ` ×${n}` : ''}
                       </span>
                     ))}
+                  {m.intervalleMoyenJ !== null && <span className="px-1 py-0.5 text-amber">⏱️ en panne {formatFrequence(m.intervalleMoyenJ)}</span>}
                   <span className="px-1 py-0.5">dernière : {dateCourte(m.derniere)}</span>
                 </div>
               }
@@ -215,6 +222,8 @@ function OngletStats({ stats, onMachine }: { stats: ReturnType<typeof calculerSt
         )}
         <p className="text-[12px] text-dim mt-2 mb-0">Clique sur une machine pour voir son historique de réparations.</p>
       </Bloc>
+
+      <BlocFrequence machines={stats.machines} onMachine={onMachine} />
 
       <div className="grid md:grid-cols-2 gap-4">
         <Bloc titre="Types de pannes">
@@ -242,6 +251,63 @@ function OngletStats({ stats, onMachine }: { stats: ReturnType<typeof calculerSt
         </div>
       </div>
     </div>
+  );
+}
+
+/** Tous les combien de temps chaque machine tombe en panne (machines à 2 pannes ou plus) */
+function BlocFrequence({ machines, onMachine }: { machines: StatMachine[]; onMachine: (id: string) => void }) {
+  const [tout, setTout] = useState(false);
+  const liste = machines
+    .filter((m) => m.intervalleMoyenJ !== null)
+    .sort((a, b) => (a.intervalleMoyenJ ?? 0) - (b.intervalleMoyenJ ?? 0));
+  if (liste.length === 0) return null;
+  const visibles = tout ? liste : liste.slice(0, 10);
+  const prochaine = (m: StatMachine) =>
+    m.derniere && m.intervalleMoyenJ !== null ? new Date(new Date(m.derniere).getTime() + m.intervalleMoyenJ * 86_400_000).toISOString() : null;
+  return (
+    <Bloc titre="⏱️ Tous les combien de temps les machines tombent en panne">
+      <div className="overflow-x-auto -mx-1">
+        <table className="w-full text-[13px] border-collapse">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-wide text-dim">
+              <th className="font-normal px-1 py-1.5">Machine</th>
+              <th className="font-normal px-1 py-1.5">Fréquence</th>
+              <th className="font-normal px-1 py-1.5 text-right">Pannes</th>
+              <th className="font-normal px-1 py-1.5 hidden md:table-cell">Dernière</th>
+              <th className="font-normal px-1 py-1.5 hidden md:table-cell">Prochaine probable</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibles.map((m) => {
+              const p = prochaine(m);
+              const depassee = p !== null && p < new Date().toISOString();
+              return (
+                <tr key={m.equipement_id} onClick={() => onMachine(m.equipement_id)} className="border-t border-white/[0.06] cursor-pointer hover:bg-white/[0.04]">
+                  <td className="px-1 py-2">
+                    {m.nom} <span className="text-dim">· {m.parc}</span>
+                  </td>
+                  <td className="px-1 py-2 font-semibold text-amber whitespace-nowrap">{formatFrequence(m.intervalleMoyenJ)}</td>
+                  <td className="px-1 py-2 text-right">{m.pannes}</td>
+                  <td className="px-1 py-2 hidden md:table-cell text-dim">{dateCourte(m.derniere)}</td>
+                  <td className={cn('px-1 py-2 hidden md:table-cell', depassee ? 'text-red' : 'text-dim')}>
+                    {depassee ? 'à surveiller (déjà dépassée)' : `vers le ${dateCourte(p)}`}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {liste.length > 10 && (
+        <button onClick={() => setTout((v) => !v)} className="mt-2 text-[13px] text-nikito-cyan">
+          {tout ? 'Voir les 10 premières' : `Voir les ${liste.length} machines`}
+        </button>
+      )}
+      <p className="text-[12px] text-dim mt-2 mb-0">
+        Moyenne entre deux pannes, à partir des dates de signalement (machines tombées en panne au moins 2 fois ; deux signalements à moins de
+        24 h comptent pour une seule panne). « Prochaine probable » = dernière panne + fréquence moyenne.
+      </p>
+    </Bloc>
   );
 }
 
@@ -345,6 +411,7 @@ function OngletProcess({
             <div className="text-[13px] text-dim">
               {machine.code ?? ''} · {machine.pannes} panne{machine.pannes > 1 ? 's' : ''} résolue{machine.pannes > 1 ? 's' : ''} · délai moyen{' '}
               {formatDelai(machine.delaiMoyenH)}
+              {machine.intervalleMoyenJ !== null && <> · tombe en panne {formatFrequence(machine.intervalleMoyenJ)}</>}
             </div>
             {machine.tickets.map((t) => (
               <LigneReparation key={t.id} t={t} />
