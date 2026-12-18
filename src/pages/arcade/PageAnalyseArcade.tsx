@@ -1,9 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
-import { voitAnalyseArcade, voitAnalyseMaintenance } from '@/lib/acces';
+import { voitAnalyseArcade, voitAnalyseKarting, voitAnalyseMaintenance } from '@/lib/acces';
 import { CarteFiche, type FicheReparation } from '@/pages/catalogue/PageCatalogueReparation';
 import { cn } from '@/lib/utils';
 import {
@@ -24,31 +24,62 @@ import {
  * sur le terrain + fiches de réparation écrites par l'IA, mises à jour au fil des
  * nouveaux tickets).
  * - Arcade : Ryad, comptes Stats, direction, techniciens arcade, consultation arcade.
- * - Maintenance Nikito (hors arcade) : Ryad, comptes Stats, direction, techniciens Nikito.
+ * - Maintenance Nikito (hors arcade et karting) : Ryad, comptes Stats, direction, techniciens Nikito.
+ * - Karting : Ryad, comptes Stats, direction, technicien karting.
+ * Tout est regroupé sur une seule page (/gmao/analyses) avec un onglet par domaine :
+ * chacun ne voit que les onglets auxquels il a droit.
  */
 interface ConfigAnalyse {
   titre: string;
   sousTitre: string;
-  rpc: 'arcade_tickets_resolus' | 'maintenance_tickets_resolus';
+  rpc: 'arcade_tickets_resolus' | 'maintenance_tickets_resolus' | 'karting_tickets_resolus';
   /** Regroupement des pannes : type de panne (arcade) ou activité (maintenance) */
   groupe: (t: TicketArcadeResolu) => string;
   libelleGroupe: (cle: string) => { label: string; icone: string };
   titreGroupes: string;
   titreSolutions: string;
   etapes: { titre: string; detail: string }[] | null;
-  fiches: 'arcade' | 'maintenance';
+  fiches: 'arcade' | 'maintenance' | 'karting';
 }
 
-export function PageAnalyseArcade() {
-  const { utilisateur } = useAuth();
-  if (utilisateur && !voitAnalyseArcade(utilisateur)) return <Navigate to="/gmao/operations" replace />;
-  return <ContenuAnalyseArcade />;
-}
+type Domaine = 'maintenance' | 'arcade' | 'karting';
 
-export function PageAnalyseMaintenance() {
+const DOMAINES: { cle: Domaine; label: string; voit: typeof voitAnalyseArcade }[] = [
+  { cle: 'maintenance', label: '🔧 Maintenance', voit: voitAnalyseMaintenance },
+  { cle: 'arcade', label: '🕹️ Arcade', voit: voitAnalyseArcade },
+  { cle: 'karting', label: '🏎️ Karting', voit: voitAnalyseKarting },
+];
+
+/** Page unique « Analyse des pannes » : un onglet par domaine autorisé */
+export function PageAnalyses() {
   const { utilisateur } = useAuth();
-  if (utilisateur && !voitAnalyseMaintenance(utilisateur)) return <Navigate to="/gmao/operations" replace />;
-  return <ContenuAnalyse config={CONFIG_MAINTENANCE} />;
+  const [params, setParams] = useSearchParams();
+  const domaines = DOMAINES.filter((d) => !utilisateur || d.voit(utilisateur));
+  if (domaines.length === 0) return <Navigate to="/gmao/operations" replace />;
+  const demande = params.get('type');
+  const actif = domaines.find((d) => d.cle === demande) ?? domaines[0];
+  const config = actif.cle === 'arcade' ? CONFIG_ARCADE : actif.cle === 'karting' ? CONFIG_KARTING : CONFIG_MAINTENANCE;
+  return (
+    <div>
+      {domaines.length > 1 && (
+        <div className="flex gap-2 px-4 md:px-6 pt-4 md:pt-6 -mb-2 overflow-x-auto">
+          {domaines.map((d) => (
+            <button
+              key={d.cle}
+              onClick={() => setParams({ type: d.cle }, { replace: true })}
+              className={cn(
+                'shrink-0 min-h-[40px] px-4 rounded-full text-[14px] border',
+                d.cle === actif.cle ? 'bg-nikito-cyan/15 border-nikito-cyan text-nikito-cyan' : 'border-white/[0.08] text-dim'
+              )}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <ContenuAnalyse key={actif.cle} config={config} />
+    </div>
+  );
 }
 
 /** Contenu de l'analyse arcade (réutilisé dans la page « Arcade consultation ») */
@@ -500,12 +531,15 @@ function FichesIA({ config }: { config: ConfigAnalyse }) {
   const { data: fiches = [], isLoading } = useQuery({
     queryKey: ['fiches-ia-analyse', config.fiches],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc(config.fiches === 'arcade' ? 'fiches_arcade_liste' : 'fiches_reparation_liste');
+      const rpc = config.fiches === 'arcade' ? 'fiches_arcade_liste' : config.fiches === 'karting' ? 'fiches_karting_liste' : 'fiches_reparation_liste';
+      const { data, error } = await supabase.rpc(rpc);
       if (error) throw error;
       const liste = (data ?? []) as FicheReparation[];
-      return config.fiches === 'arcade'
+      return config.fiches !== 'maintenance'
         ? liste
-        : liste.filter((f) => f.statut !== 'refuse' && (f.activite ?? '').toLowerCase() !== 'arcade').sort((a, b) => b.nb_cas - a.nb_cas);
+        : liste
+            .filter((f) => f.statut !== 'refuse' && !['arcade', 'karting'].includes((f.activite ?? '').toLowerCase()))
+            .sort((a, b) => b.nb_cas - a.nb_cas);
     },
   });
   if (isLoading || fiches.length === 0) return null;
@@ -577,7 +611,7 @@ const CONFIG_ARCADE: ConfigAnalyse = {
 const CONFIG_MAINTENANCE: ConfigAnalyse = {
   titre: 'Analyse maintenance',
   sousTitre:
-    'Tous les tickets de maintenance Nikito résolus (hors arcade) : les équipements qui tombent le plus en panne, et comment on les répare.',
+    'Tous les tickets de maintenance Nikito résolus (hors arcade et karting) : les équipements qui tombent le plus en panne, et comment on les répare.',
   rpc: 'maintenance_tickets_resolus',
   groupe: (t) => t.activite || 'Autre',
   libelleGroupe: (cle) => ({ label: cle, icone: '🔧' }),
@@ -585,4 +619,16 @@ const CONFIG_MAINTENANCE: ConfigAnalyse = {
   titreSolutions: '✅ Ce qui a marché, par activité',
   etapes: null,
   fiches: 'maintenance',
+};
+
+const CONFIG_KARTING: ConfigAnalyse = {
+  titre: 'Analyse karting',
+  sousTitre: 'Tous les tickets karting résolus : les karts et équipements qui tombent le plus en panne, et comment on les répare.',
+  rpc: 'karting_tickets_resolus',
+  groupe: (t) => t.categorie || 'Autre',
+  libelleGroupe: (cle) => ({ label: cle, icone: '🏎️' }),
+  titreGroupes: 'Par type d’équipement',
+  titreSolutions: '✅ Ce qui a marché, par type d’équipement',
+  etapes: null,
+  fiches: 'karting',
 };

@@ -24,8 +24,7 @@ const AcceptationInvitation = page(() => import('@/pages/auth/AcceptationInvitat
 const SelectParcPage = page(() => import('@/pages/auth/SelectParcPage'), 'SelectParcPage');
 const TableauDeBord = page(() => import('@/pages/direction/TableauDeBord'), 'TableauDeBord');
 const PageStats = page(() => import('@/pages/stats/PageStats'), 'PageStats');
-const PageAnalyseArcade = page(() => import('@/pages/arcade/PageAnalyseArcade'), 'PageAnalyseArcade');
-const PageAnalyseMaintenance = page(() => import('@/pages/arcade/PageAnalyseArcade'), 'PageAnalyseMaintenance');
+const PageAnalyses = page(() => import('@/pages/arcade/PageAnalyseArcade'), 'PageAnalyses');
 const PageCatalogueReparation = page(() => import('@/pages/catalogue/PageCatalogueReparation'), 'PageCatalogueReparation');
 const Recurrences = page(() => import('@/pages/ryad/Recurrences'), 'Recurrences');
 const Operations = page(() => import('@/pages/technicien/Operations'), 'Operations');
@@ -149,8 +148,9 @@ export function App() {
           <Route index element={<AccueilParRole />} />
           <Route path="operations" element={<Operations />} />
           <Route path="stats" element={<PageStats />} />
-          <Route path="analyse-arcade" element={<PageAnalyseArcade />} />
-          <Route path="analyse-maintenance" element={<PageAnalyseMaintenance />} />
+          <Route path="analyses" element={<PageAnalyses />} />
+          <Route path="analyse-arcade" element={<Navigate to="/gmao/analyses?type=arcade" replace />} />
+          <Route path="analyse-maintenance" element={<Navigate to="/gmao/analyses?type=maintenance" replace />} />
           <Route path="catalogue-reparation" element={<PageCatalogueReparation />} />
           <Route path="operations/:btNumero" element={<Intervention />} />
           <Route path="rapports" element={<PageRapportsReparation />} />

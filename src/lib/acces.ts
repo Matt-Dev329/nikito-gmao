@@ -90,6 +90,20 @@ export function voitAnalyseMaintenance(
   return voitStats(u) || u?.role_code === 'direction' || (u?.role_code === 'technicien' && u?.profil_technicien === 'nikito');
 }
 
+/** Analyse karting (à part) : Ryad, comptes Stats, direction et technicien karting */
+export function voitAnalyseKarting(
+  u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
+): boolean {
+  return voitStats(u) || u?.role_code === 'direction' || estTechnicienKarting(u);
+}
+
+/** Au moins une analyse des pannes (arcade, maintenance ou karting) */
+export function voitAnalysePannes(
+  u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
+): boolean {
+  return voitAnalyseArcade(u) || voitAnalyseMaintenance(u) || voitAnalyseKarting(u);
+}
+
 /**
  * Historique des tickets : chef d'équipe, direction, admin IT, directeurs de
  * parc et managers (chacun ses parcs, en lecture, cf RLS incidents).
@@ -276,6 +290,7 @@ const CHEMINS_TECHNICIEN_KARTING = [
   '/gmao/equipements',
   '/gmao/stock',
   '/gmao/catalogue-karting',
+  '/gmao/analyses',
   '/gmao/commander',
   '/gmao/profil',
   '/gmao/aide',
