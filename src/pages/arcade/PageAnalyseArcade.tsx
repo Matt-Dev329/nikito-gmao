@@ -1,0 +1,414 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { Navigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/hooks/useAuth';
+import { voitAnalyseArcade } from '@/lib/acces';
+import { cn } from '@/lib/utils';
+import {
+  TYPES_PANNE,
+  actionUtile,
+  calculerStats,
+  formatDelai,
+  nomMachine,
+  typePanne,
+  type StatMachine,
+  type TicketArcadeResolu,
+  type TypePanne,
+} from '@/lib/arcadeAnalyse';
+
+/**
+ * Analyse arcade (Ryad, comptes Stats, direction et techniciens arcade) :
+ * statistiques des pannes à partir des tickets arcade résolus, et process de
+ * réparation tiré de ce qui a marché sur le terrain.
+ */
+export function PageAnalyseArcade() {
+  const { utilisateur } = useAuth();
+  if (utilisateur && !voitAnalyseArcade(utilisateur)) return <Navigate to="/gmao/operations" replace />;
+  return <ContenuAnalyseArcade />;
+}
+
+type Onglet = 'stats' | 'process';
+
+const dateCourte = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—';
+const nomMois = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+
+function ContenuAnalyseArcade() {
+  const [onglet, setOnglet] = useState<Onglet>('stats');
+  const [parc, setParc] = useState('tous');
+  const [machineId, setMachineId] = useState<string | null>(null);
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['arcade-tickets-resolus'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('arcade_tickets_resolus');
+      if (error) throw error;
+      return (data ?? []) as TicketArcadeResolu[];
+    },
+    refetchInterval: 5 * 60_000,
+  });
+
+  const parcs = useMemo(() => [...new Set((data ?? []).map((t) => t.parc_code))].sort(), [data]);
+  const tickets = useMemo(() => (data ?? []).filter((t) => parc === 'tous' || t.parc_code === parc), [data, parc]);
+  const stats = useMemo(() => calculerStats(tickets), [tickets]);
+
+  const ouvrirMachine = (id: string) => {
+    setMachineId(id);
+    setOnglet('process');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="p-4 md:p-6 md:px-7 flex flex-col gap-4 max-w-[1100px]">
+      <div>
+        <h1 className="text-xl md:text-[22px] font-semibold m-0">Analyse arcade</h1>
+        <p className="text-[13px] text-dim mt-1">
+          Tous les tickets arcade résolus : les machines qui tombent le plus en panne, et comment on les répare.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { code: 'stats', label: '📊 Statistiques' },
+            { code: 'process', label: '🛠️ Process de réparation' },
+          ] as const
+        ).map((o) => (
+          <button
+            key={o.code}
+            onClick={() => setOnglet(o.code)}
+            className={cn(
+              'px-4 min-h-[40px] rounded-full text-[13px] border',
+              onglet === o.code ? 'bg-nikito-cyan/15 border-nikito-cyan text-nikito-cyan font-semibold' : 'bg-bg-deep border-white/[0.08] text-dim'
+            )}
+          >
+            {o.label}
+          </button>
+        ))}
+        {parcs.length > 1 && (
+          <div className="flex gap-1.5 md:ml-auto">
+            {['tous', ...parcs].map((p) => (
+              <button
+                key={p}
+                onClick={() => setParc(p)}
+                className={cn(
+                  'px-3 min-h-[40px] rounded-full text-[12px] border',
+                  parc === p ? 'bg-white/10 border-white/30 text-text font-semibold' : 'bg-bg-deep border-white/[0.08] text-dim'
+                )}
+              >
+                {p === 'tous' ? 'Tous les parcs' : p}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {isLoading && <div className="text-dim text-sm">Chargement…</div>}
+      {error && <div className="text-red text-sm">Impossible de charger les tickets arcade : {(error as Error).message}</div>}
+
+      {data && onglet === 'stats' && <OngletStats stats={stats} onMachine={ouvrirMachine} />}
+      {data && onglet === 'process' && (
+        <OngletProcess tickets={tickets} machines={stats.machines} machineId={machineId} setMachineId={setMachineId} />
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Statistiques                                                        */
+/* ------------------------------------------------------------------ */
+
+function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detail?: string }) {
+  return (
+    <div className="bg-bg-card rounded-xl p-4 border border-white/[0.06]">
+      <div className="text-[11px] uppercase tracking-wide text-dim">{titre}</div>
+      <div className="text-2xl font-semibold mt-1">{valeur}</div>
+      {detail && <div className="text-[12px] text-dim mt-0.5">{detail}</div>}
+    </div>
+  );
+}
+
+function Barre({ label, n, max, sous, onClick }: { label: string; n: number; max: number; sous?: ReactNode; onClick?: () => void }) {
+  const contenu = (
+    <>
+      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+        <span className="truncate">{label}</span>
+        <span className="font-semibold shrink-0">{n}</span>
+      </div>
+      <div className="h-2 rounded-full bg-white/[0.06] mt-1 overflow-hidden">
+        <div className="h-full rounded-full bg-nikito-cyan" style={{ width: `${max ? Math.max(4, (n / max) * 100) : 0}%` }} />
+      </div>
+      {sous && <div className="mt-1">{sous}</div>}
+    </>
+  );
+  return onClick ? (
+    <button onClick={onClick} className="w-full text-left rounded-lg p-2 -mx-2 hover:bg-white/[0.04]">
+      {contenu}
+    </button>
+  ) : (
+    <div className="py-1">{contenu}</div>
+  );
+}
+
+function Bloc({ titre, children }: { titre: string; children: ReactNode }) {
+  return (
+    <section className="bg-bg-card rounded-xl p-4 border border-white/[0.06]">
+      <h2 className="text-[15px] font-semibold m-0 mb-3">{titre}</h2>
+      {children}
+    </section>
+  );
+}
+
+function OngletStats({ stats, onMachine }: { stats: ReturnType<typeof calculerStats>; onMachine: (id: string) => void }) {
+  const [tout, setTout] = useState(false);
+  if (stats.total === 0) return <div className="text-dim text-sm">Aucun ticket arcade résolu pour l’instant.</div>;
+  const top = tout ? stats.machines : stats.machines.slice(0, 10);
+  const maxMachine = stats.machines[0]?.pannes ?? 0;
+  const maxType = stats.parType[0]?.n ?? 0;
+  const maxParc = stats.parParc[0]?.n ?? 0;
+  const maxMois = Math.max(0, ...stats.parMois.map((m) => m.n));
+  const recidivistes = stats.machines.filter((m) => m.pannes >= 3).length;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Carte titre="Tickets résolus" valeur={String(stats.total)} detail={`${stats.machinesTouchees} machines concernées`} />
+        <Carte titre="Machines à 3 pannes ou +" valeur={String(recidivistes)} detail="à surveiller en priorité" />
+        <Carte titre="Délai médian de résolution" valeur={formatDelai(stats.delaiMedianH)} detail="du signalement à la clôture" />
+        <Carte
+          titre="Réparé du premier coup"
+          valeur={stats.tauxPremierCoup === null ? '—' : `${Math.round(stats.tauxPremierCoup * 100)} %`}
+          detail={`${Math.round(stats.minutesIntervention / 60)} h d’intervention au total`}
+        />
+      </div>
+
+      <Bloc titre="🏆 Machines qui tombent le plus en panne">
+        <div className="flex flex-col gap-1">
+          {top.map((m) => (
+            <Barre
+              key={m.equipement_id}
+              label={`${m.nom} · ${m.parc}`}
+              n={m.pannes}
+              max={maxMachine}
+              onClick={() => onMachine(m.equipement_id)}
+              sous={
+                <div className="flex flex-wrap gap-1.5 text-[11px] text-dim">
+                  {(Object.entries(m.types) as [TypePanne, number][])
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([t, n]) => (
+                      <span key={t} className="bg-white/[0.05] rounded-full px-2 py-0.5">
+                        {TYPES_PANNE[t].icone} {TYPES_PANNE[t].label}
+                        {n > 1 ? ` ×${n}` : ''}
+                      </span>
+                    ))}
+                  <span className="px-1 py-0.5">dernière : {dateCourte(m.derniere)}</span>
+                </div>
+              }
+            />
+          ))}
+        </div>
+        {stats.machines.length > 10 && (
+          <button onClick={() => setTout((v) => !v)} className="mt-2 text-[13px] text-nikito-cyan">
+            {tout ? 'Voir le top 10' : `Voir les ${stats.machines.length} machines`}
+          </button>
+        )}
+        <p className="text-[12px] text-dim mt-2 mb-0">Clique sur une machine pour voir son historique de réparations.</p>
+      </Bloc>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        <Bloc titre="Types de pannes">
+          {stats.parType.map((t) => (
+            <Barre key={t.type} label={`${TYPES_PANNE[t.type].icone} ${TYPES_PANNE[t.type].label}`} n={t.n} max={maxType} />
+          ))}
+        </Bloc>
+        <div className="flex flex-col gap-4">
+          <Bloc titre="Par parc">
+            {stats.parParc.map((p) => (
+              <Barre key={p.parc} label={p.parc} n={p.n} max={maxParc} />
+            ))}
+          </Bloc>
+          <Bloc titre="Par mois (date de résolution)">
+            <div className="flex items-end gap-2 h-[120px]">
+              {stats.parMois.map((m) => (
+                <div key={m.mois} className="flex-1 flex flex-col items-center justify-end h-full min-w-0">
+                  <span className="text-[11px] font-semibold">{m.n}</span>
+                  <div className="w-full rounded-t bg-nikito-cyan/70" style={{ height: `${maxMois ? (m.n / maxMois) * 80 : 0}%` }} />
+                  <span className="text-[10px] text-dim mt-1 truncate w-full text-center">{nomMois(m.mois)}</span>
+                </div>
+              ))}
+            </div>
+          </Bloc>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Process de réparation                                               */
+/* ------------------------------------------------------------------ */
+
+/** Ordre de vérification tiré des réparations arcade déjà faites */
+const ETAPES: { titre: string; detail: string }[] = [
+  {
+    titre: 'Sécuriser',
+    detail: 'Prévenir l’accueil et mettre un panneau « hors service » si la machine est cassée, dangereuse ou donne des lots en illimité.',
+  },
+  {
+    titre: 'Alimentation',
+    detail: 'Vérifier que la machine est branchée et que l’écran (TV) est allumé. Éteindre et rallumer la machine : ça règle souvent les écrans noirs et les codes erreur.',
+  },
+  {
+    titre: 'Lecteur de carte SACOA',
+    detail: 'Vérifier que le SACOA est branché et connecté, et que son câble n’est pas arraché. Si une machine fait jouer les autres gratuitement : tester chaque borne l’une après l’autre avec une carte.',
+  },
+  {
+    titre: 'Consommables',
+    detail: 'Balles, palets, ballons, pistolets : bon nombre et bon modèle. Trop de balles ou de mauvaises balles bloquent la machine (le ventilateur ne pousse plus). Voir avec Emeric avant d’en remettre.',
+  },
+  {
+    titre: 'Blocages',
+    detail: 'Ouvrir la machine (clé sur site) et retirer ce qui coince : papiers de bonbons, cartes, objets. Puis tester plusieurs fois.',
+  },
+  {
+    titre: 'Mécanique et capteurs',
+    detail: 'Contrôler les capteurs détachés ou déréglés, les connecteurs, les vis desserrées, les serrures, le plexi et les tubes. Refixer et resserrer.',
+  },
+  {
+    titre: 'Pièce à changer',
+    detail: 'Si une pièce est HS (moteur, casque, câble, pièce mécanique) : passer le ticket en « attente pièce » dans ALBA et faire la commande.',
+  },
+  {
+    titre: 'Tester et clôturer',
+    detail: 'Tester plusieurs parties avant de clôturer. Noter le diagnostic et ce qui a été fait dans le bon : c’est ce qui alimente cette analyse.',
+  },
+];
+
+function OngletProcess({
+  tickets,
+  machines,
+  machineId,
+  setMachineId,
+}: {
+  tickets: TicketArcadeResolu[];
+  machines: StatMachine[];
+  machineId: string | null;
+  setMachineId: (id: string | null) => void;
+}) {
+  const [typeOuvert, setTypeOuvert] = useState<TypePanne | null>(null);
+  const machine = machines.find((m) => m.equipement_id === machineId) ?? null;
+
+  const solutions = useMemo(() => {
+    const m = new Map<TypePanne, TicketArcadeResolu[]>();
+    for (const t of tickets) {
+      if (!actionUtile(t.actions)) continue;
+      const type = typePanne(t);
+      m.set(type, [...(m.get(type) ?? []), t]);
+    }
+    return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
+  }, [tickets]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Bloc titre="🛠️ Ordre de vérification d’une machine en panne">
+        <ol className="m-0 p-0 list-none flex flex-col gap-2.5">
+          {ETAPES.map((e, i) => (
+            <li key={e.titre} className="flex gap-3">
+              <span className="shrink-0 w-7 h-7 rounded-full bg-nikito-cyan/15 text-nikito-cyan text-[13px] font-semibold flex items-center justify-center">
+                {i + 1}
+              </span>
+              <div className="text-[13px]">
+                <div className="font-semibold">{e.titre}</div>
+                <div className="text-dim">{e.detail}</div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Bloc>
+
+      <Bloc titre="📋 Fiche d’une machine">
+        <select
+          value={machineId ?? ''}
+          onChange={(e) => setMachineId(e.target.value || null)}
+          className="w-full md:w-auto min-h-[42px] rounded-[10px] bg-bg-deep border border-white/[0.08] px-3 text-[14px]"
+        >
+          <option value="">Choisir une machine…</option>
+          {machines.map((m) => (
+            <option key={m.equipement_id} value={m.equipement_id}>
+              {m.nom} · {m.parc} ({m.pannes} panne{m.pannes > 1 ? 's' : ''})
+            </option>
+          ))}
+        </select>
+        {machine && (
+          <div className="mt-3 flex flex-col gap-2">
+            <div className="text-[13px] text-dim">
+              {machine.code ?? ''} · {machine.pannes} panne{machine.pannes > 1 ? 's' : ''} résolue{machine.pannes > 1 ? 's' : ''} · délai moyen{' '}
+              {formatDelai(machine.delaiMoyenH)}
+            </div>
+            {machine.tickets.map((t) => (
+              <LigneReparation key={t.id} t={t} />
+            ))}
+          </div>
+        )}
+      </Bloc>
+
+      <Bloc titre="✅ Ce qui a marché, par type de panne">
+        <div className="flex flex-col gap-2">
+          {solutions.map(([type, liste]) => (
+            <div key={type} className="rounded-lg border border-white/[0.06]">
+              <button
+                onClick={() => setTypeOuvert(typeOuvert === type ? null : type)}
+                className="w-full flex items-center justify-between gap-3 px-3 min-h-[44px] text-left text-[14px]"
+              >
+                <span>
+                  {TYPES_PANNE[type].icone} {TYPES_PANNE[type].label}
+                </span>
+                <span className="text-dim text-[12px] shrink-0">
+                  {liste.length} réparation{liste.length > 1 ? 's' : ''} {typeOuvert === type ? '▲' : '▼'}
+                </span>
+              </button>
+              {typeOuvert === type && (
+                <div className="px-3 pb-3 flex flex-col gap-2">
+                  {liste.map((t) => (
+                    <LigneReparation key={t.id} t={t} avecMachine />
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </Bloc>
+    </div>
+  );
+}
+
+function LigneReparation({ t, avecMachine = false }: { t: TicketArcadeResolu; avecMachine?: boolean }) {
+  const titre = (t.titre ?? '').split(' — ').slice(1).join(' — ') || t.titre || t.symptome || 'Panne';
+  return (
+    <div className="rounded-lg bg-bg-deep p-3 text-[13px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="font-semibold">
+          {avecMachine ? `${nomMachine(t)} · ${t.parc_code} — ` : ''}
+          {titre}
+        </span>
+        <span className="text-[11px] text-dim">
+          {dateCourte(t.resolu_le)} · {t.numero_bt}
+        </span>
+      </div>
+      {t.diagnostics && (
+        <div className="mt-1">
+          <span className="text-dim">Diagnostic : </span>
+          {t.diagnostics}
+        </div>
+      )}
+      {t.actions && (
+        <div className="mt-0.5">
+          <span className="text-dim">Réparation : </span>
+          {t.actions}
+        </div>
+      )}
+      {t.intervenants && <div className="text-[11px] text-dim mt-1">Par {t.intervenants}</div>}
+    </div>
+  );
+}

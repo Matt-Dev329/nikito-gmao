@@ -70,6 +70,16 @@ export function voitStats(u: { email?: string | null; acces_stats?: boolean } | 
 }
 
 /**
+ * Analyse arcade (stats des pannes + process de réparation) : Ryad et comptes Stats,
+ * la direction et les techniciens arcade (même règle en base : acces_analyse_arcade).
+ */
+export function voitAnalyseArcade(
+  u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
+): boolean {
+  return voitStats(u) || u?.role_code === 'direction' || estTechnicienArcade(u);
+}
+
+/**
  * Historique des tickets : chef d'équipe, direction, admin IT, directeurs de
  * parc et managers (chacun ses parcs, en lecture, cf RLS incidents).
  */
