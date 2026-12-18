@@ -111,6 +111,7 @@ const sections: { titre: string; items: NavItem[] }[] = [
   {
     titre: 'Réglementaire',
     items: [
+      { to: '/gmao/procedures', label: 'Procédures', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
       { to: '/gmao/conformite', label: 'Conformité', featureCode: 'conformite', roles: ['direction', 'admin_it', 'chef_maintenance', 'directeur_parc', 'manager_parc'] },
       { to: '/gmao/controles-historique', label: 'Contrôles', featureCode: 'controles', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
     ],

@@ -9,6 +9,7 @@ import { ModaleSignalerV2 } from '@/components/forms/ModaleSignalerV2';
 import { SelectionParc } from '@/components/controles/SelectionParc';
 import { BoutonRetourGmao } from '@/components/controles/BoutonRetourGmao';
 import { useAuth } from '@/hooks/useAuth';
+import { useProceduresStaff } from '@/hooks/queries/useProceduresStaff';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useDraftPersistence, useAutoSaveDraft } from '@/hooks/useDraftPersistence';
 import { useParcs } from '@/hooks/queries/useReferentiel';
@@ -104,6 +105,17 @@ export function ControleOuverture({ typeControle = 'quotidien' }: { typeControle
   const parc = parcChoisi ?? allParcs?.find((p) => p.id === parcId);
 
   const { data: pointsBruts, isLoading } = usePointsControle(parcId, typeControle);
+  // Procédures de sécurité du parc (ex. évacuation Airspace SGB), en lecture
+  const { data: procedures = [] } = useProceduresStaff(parcId);
+  const procBouton =
+    procedures.length > 0 && parcId ? (
+      <button
+        onClick={() => navigate(`/staff/procedures?parc=${parcId}`)}
+        className="px-3.5 rounded-[10px] text-[13px] font-semibold min-h-[40px] whitespace-nowrap bg-amber/15 text-amber border border-amber/50"
+      >
+        🚨 Procédures
+      </button>
+    ) : null;
   const qc = useQueryClient();
   // Contrôle validé zone par zone (zone = activité) : chacun peut valider sa zone
   const datePeriode = aujourdhuiParis();
@@ -423,6 +435,7 @@ export function ControleOuverture({ typeControle = 'quotidien' }: { typeControle
           )}
           {/* Staff autorisé au karting : signaler une panne même après le contrôle */}
           {estStaff && signaleKarting && signalBouton}
+          {procBouton}
           {utilisateur?.role_code !== 'technicien' && (
             <button
               onClick={() => navigate('/staff/blesse')}
@@ -504,6 +517,7 @@ export function ControleOuverture({ typeControle = 'quotidien' }: { typeControle
               </button>
             )}
             {(!estStaff || signaleKarting) && signalBouton}
+            {procBouton}
             <BoutonRetourGmao />
           </div>
         }

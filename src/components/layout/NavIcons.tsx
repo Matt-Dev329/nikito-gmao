@@ -247,6 +247,7 @@ const iconMap: Record<string, (props: { className?: string }) => JSX.Element> = 
   'Tableau de bord': IconTableauBord,
   Stats: IconTableauBord,
   'Analyse des pannes': IconTableauBord,
+  'Procédures': IconConformite,
   'Mon parc': IconParc,
   'Opérations': IconOperations,
   'Rapports de réparation': IconRapports,

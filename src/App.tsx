@@ -25,6 +25,8 @@ const SelectParcPage = page(() => import('@/pages/auth/SelectParcPage'), 'Select
 const TableauDeBord = page(() => import('@/pages/direction/TableauDeBord'), 'TableauDeBord');
 const PageStats = page(() => import('@/pages/stats/PageStats'), 'PageStats');
 const PageAnalyses = page(() => import('@/pages/arcade/PageAnalyseArcade'), 'PageAnalyses');
+const PageProcedures = page(() => import('@/pages/procedures/PageProcedures'), 'PageProcedures');
+const PageProceduresStaff = page(() => import('@/pages/procedures/PageProcedures'), 'PageProceduresStaff');
 const PageCatalogueReparation = page(() => import('@/pages/catalogue/PageCatalogueReparation'), 'PageCatalogueReparation');
 const Recurrences = page(() => import('@/pages/ryad/Recurrences'), 'Recurrences');
 const Operations = page(() => import('@/pages/technicien/Operations'), 'Operations');
@@ -149,6 +151,7 @@ export function App() {
           <Route path="operations" element={<Operations />} />
           <Route path="stats" element={<PageStats />} />
           <Route path="analyses" element={<PageAnalyses />} />
+          <Route path="procedures" element={<PageProcedures />} />
           <Route path="analyse-arcade" element={<Navigate to="/gmao/analyses?type=arcade" replace />} />
           <Route path="analyse-maintenance" element={<Navigate to="/gmao/analyses?type=maintenance" replace />} />
           <Route path="catalogue-reparation" element={<PageCatalogueReparation />} />
@@ -240,6 +243,7 @@ export function App() {
           <Route path="/staff/controle-hebdo" element={<FermeAuTechnicienKarting><ControleHebdoStaff /></FermeAuTechnicienKarting>} />
           <Route path="/staff/mes-signalements" element={<MesSignalements />} />
           <Route path="/staff/blesse" element={<DeclarerBlesseStaff />} />
+          <Route path="/staff/procedures" element={<PageProceduresStaff />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -304,3 +304,11 @@ export function cheminOuvertTechnicienKarting(chemin: string): boolean {
   const c = chemin.replace(/\/+$/, '');
   return c === '/gmao' || c === '/tech' || CHEMINS_TECHNICIEN_KARTING.some((p) => c === p || c.startsWith(`${p}/`));
 }
+
+/**
+ * Procédures de parc (ex. évacuation Airspace SGB) : tout le monde les lit ;
+ * techniciens, staff et consultation arcade en lecture seule (cf RLS procedure_modifiable).
+ */
+export function peutRemplirProcedures(u: { role_code: string } | null | undefined): boolean {
+  return !!u && !['technicien', 'staff_operationnel', 'consultation_arcade'].includes(u.role_code);
+}

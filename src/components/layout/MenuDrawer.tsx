@@ -26,6 +26,7 @@ const menuItems: { to: string; label: string; icon: string; roles?: string[]; pr
   { to: '/tech/plans', label: 'Plans', icon: '🗺️' },
   { to: '/tech/manuels', label: 'Manuels', icon: '📘' },
   { to: '/tech/attestations', label: 'Attestations & docs importants', icon: '📜' },
+  { to: '/gmao/procedures', label: 'Procédures', icon: '🚨' },
   { to: '/tech/prestataires', label: 'Rapports prestataires', icon: '🧯', roles: ROLES_PILOTAGE },
   { to: '/tech/analyses-prestataires', label: 'Analyses prestataires', icon: '🔎', roles: ROLES_PILOTAGE },
   { to: '/tech/contrats', label: 'Contrats prestataires', icon: '📑', roles: ROLES_DIRECTION_PARC },
