@@ -193,94 +193,85 @@ export function useValiderControle() {
   });
 }
 
-export function useValiderControleMensuel() {
+export interface ActiviteMensuelleValidee {
+  par: string | null;
+  le: string | null;
+  binome_nom: string | null;
+}
+
+/**
+ * Activités (zones) du contrôle mensuel déjà validées pour le mois.
+ * Un contrôle validé d'un bloc (ancienne méthode) compte comme « tout validé ».
+ */
+export function useActivitesMensuellesValidees(parcId: string | undefined, datePlanifiee: string) {
+  const { estFormation } = useFormationFilter();
+  return useQuery({
+    queryKey: ['controle_mensuel_activites', parcId, datePlanifiee, estFormation],
+    queryFn: async () => {
+      if (!parcId) return { zones: {} as Record<string, ActiviteMensuelleValidee>, toutValide: false };
+      const fin = new Date(`${datePlanifiee}T12:00:00`);
+      fin.setMonth(fin.getMonth() + 1, 0);
+      const finIso = `${datePlanifiee.slice(0, 8)}${String(fin.getDate()).padStart(2, '0')}`;
+      const { data, error } = await supabase
+        .from('controles')
+        .select('statut, meta, realise_par_nom, date_validation')
+        .eq('parc_id', parcId)
+        .eq('type', 'mensuel')
+        .eq('est_formation', estFormation)
+        .gte('date_planifiee', datePlanifiee)
+        .lte('date_planifiee', finIso)
+        .in('statut', ['en_cours', 'valide']);
+      if (error) throw error;
+      const zones: Record<string, ActiviteMensuelleValidee> = {};
+      let toutValide = false;
+      for (const c of data ?? []) {
+        const meta = (c.meta ?? {}) as { zones_validees?: Record<string, ActiviteMensuelleValidee> };
+        if (meta.zones_validees) {
+          for (const [k, v] of Object.entries(meta.zones_validees)) {
+            zones[k] = { par: v.par ?? null, le: v.le ?? null, binome_nom: v.binome_nom ?? null };
+          }
+        }
+        if (c.statut === 'valide') toutValide = true;
+      }
+      return { zones, toutValide };
+    },
+    enabled: !!parcId,
+  });
+}
+
+/** Valide UNE activité (zone) du contrôle mensuel, avec binôme et double signature. */
+export function useValiderActiviteMensuelle() {
   const qc = useQueryClient();
   const { estFormation } = useFormationFilter();
   return useMutation({
     mutationFn: async (params: {
       parc_id: string;
       date_planifiee: string;
-      realise_par_id: string;
+      zone: string;
       realise_par_nom: string;
       realise_par_role: string;
       signature_url: string;
-      meta: {
-        binome_nom: string;
-        binome_signature_url: string;
-      };
+      binome_nom: string;
+      binome_signature_url: string;
       items: ItemSaisiMensuel[];
     }) => {
-      const now = new Date().toISOString();
-
-      const existant = await trouverControleReutilisable(
-        params.parc_id,
-        'mensuel',
-        params.date_planifiee,
-        estFormation
-      );
-
-      let controleId: string;
-
-      const controlePayload = {
-        date_demarrage: now,
-        date_validation: now,
-        realise_par_id: params.realise_par_id,
-        realise_par_nom: params.realise_par_nom,
-        realise_par_role: params.realise_par_role,
-        valide_par_id: params.realise_par_id,
-        signature_url: params.signature_url,
-        signature_at: now,
-        meta: params.meta,
-        statut: 'valide' as const,
-      };
-
-      if (existant) {
-        const { data: updated, error: errUpd } = await supabase
-          .from('controles')
-          .update(controlePayload)
-          .eq('id', existant.id)
-          .eq('est_formation', estFormation)
-          .select('id')
-          .single();
-        if (errUpd) throw errUpd;
-        controleId = updated.id;
-      } else {
-        const { data: created, error: errCtrl } = await supabase
-          .from('controles')
-          .insert({
-            parc_id: params.parc_id,
-            type: 'mensuel' as const,
-            date_planifiee: params.date_planifiee,
-            est_formation: estFormation,
-            ...controlePayload,
-          })
-          .select('id')
-          .single();
-        if (errCtrl) throw errCtrl;
-        controleId = created.id;
-      }
-
-      const rows = params.items.map((item) => ({
-        controle_id: controleId,
-        point_id: item.point_id,
-        etat: item.etat,
-        commentaire: item.commentaire ?? null,
-        photo_url: item.photo_url ?? item.photos_urls?.[0] ?? null,
-        photos_urls: item.photos_urls ?? (item.photo_url ? [item.photo_url] : []),
-        saisi_par_id: params.realise_par_id,
-        point_libelle_snapshot: item.point_libelle_snapshot,
-        point_categorie_snapshot: item.point_categorie_snapshot,
-        point_type_controle_snapshot: item.point_type_controle_snapshot,
-      }));
-
-      const { error: errItems } = await supabase
-        .from('controle_items')
-        .insert(rows);
-
-      if (errItems) throw errItems;
-      return { id: controleId };
+      const { data, error } = await supabase.rpc('valider_activite_controle_mensuel', {
+        p_parc_id: params.parc_id,
+        p_date_planifiee: params.date_planifiee,
+        p_zone: params.zone,
+        p_items: params.items,
+        p_realise_par_nom: params.realise_par_nom,
+        p_realise_par_role: params.realise_par_role,
+        p_signature_url: params.signature_url,
+        p_binome_nom: params.binome_nom,
+        p_binome_signature_url: params.binome_signature_url,
+        p_est_formation: estFormation,
+      });
+      if (error) throw error;
+      return data as { controle_id: string; complet: boolean; zones_validees: number; zones_total: number };
     },
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['controle_mensuel_activites'] });
       qc.invalidateQueries({ queryKey: ['controles'] });
       qc.invalidateQueries({ queryKey: ['manager_parc_stats'] });
       qc.invalidateQueries({ queryKey: ['historique_controles'] });
