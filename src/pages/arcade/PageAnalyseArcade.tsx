@@ -35,7 +35,8 @@ const dateCourte = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—';
 const nomMois = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
 
-function ContenuAnalyseArcade() {
+/** Contenu de l'analyse (réutilisé dans la page « Arcade consultation ») */
+export function ContenuAnalyseArcade() {
   const [onglet, setOnglet] = useState<Onglet>('stats');
   const [parc, setParc] = useState('tous');
   const [machineId, setMachineId] = useState<string | null>(null);

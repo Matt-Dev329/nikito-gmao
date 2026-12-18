@@ -71,12 +71,13 @@ export function voitStats(u: { email?: string | null; acces_stats?: boolean } | 
 
 /**
  * Analyse arcade (stats des pannes + process de réparation) : Ryad et comptes Stats,
- * la direction et les techniciens arcade (même règle en base : acces_analyse_arcade).
+ * la direction, les techniciens arcade et le compte « consultation arcade »
+ * (même règle en base : acces_analyse_arcade).
  */
 export function voitAnalyseArcade(
   u: { role_code: string; email?: string | null; acces_stats?: boolean; profil_technicien?: string | null } | null | undefined
 ): boolean {
-  return voitStats(u) || u?.role_code === 'direction' || estTechnicienArcade(u);
+  return voitStats(u) || u?.role_code === 'direction' || u?.role_code === 'consultation_arcade' || estTechnicienArcade(u);
 }
 
 /**
