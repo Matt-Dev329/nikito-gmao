@@ -1,5 +1,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { estActivitePrincipale } from '@/components/layout/GardeControleMensuel';
 import { cn } from '@/lib/utils';
 import { ModaleQuitterSansValider } from '@/components/ui/ModaleQuitterSansValider';
 import { SelectionParc } from '@/components/controles/SelectionParc';
@@ -133,6 +135,15 @@ export function ControleMensuel() {
   const handleSelectParc = useCallback((p: { id: string; code: string; nom: string }) => {
     setParcChoisi(p);
   }, []);
+  // Arrivée depuis l'écran de blocage : parc déjà choisi (?parc=<id>)
+  const [searchParams] = useSearchParams();
+  const parcDemande = searchParams.get('parc');
+  useEffect(() => {
+    if (parcChoisi || !parcDemande || !allParcs) return;
+    const p = allParcs.find((x) => x.id === parcDemande);
+    if (p) setParcChoisi({ id: p.id, code: p.code, nom: p.nom });
+  }, [parcChoisi, parcDemande, allParcs]);
+  const queryClient = useQueryClient();
 
   const parcId = parcChoisi?.id;
   const parc = parcChoisi ?? allParcs?.find((p) => p.id === parcId);
@@ -176,17 +187,27 @@ export function ControleMensuel() {
         map.set(p.categorie_id, { code: p.categorie_id, label: p.categorie_nom, count: 1 });
       }
     }
-    return Array.from(map.values()).map((z) => {
+    // Activités principales (Trampoline, SoftPlay, Château gonflable) en premier
+    const liste = Array.from(map.values()).sort(
+      (a, b) => Number(estActivitePrincipale(b.label)) - Number(estActivitePrincipale(a.label))
+    );
+    return liste.map((z) => {
       const validee = dejaValide?.zones[z.code] ?? (dejaValide?.toutValide ? { par: null, le: null, binome_nom: null } : null);
       return {
         ...z,
+        principale: estActivitePrincipale(z.label),
         validee,
         fait: validee ? z.count : pointsBruts.filter((p) => p.categorie_id === z.code && etats[p.point_id]).length,
       };
     });
   }, [pointsBruts, etats, dejaValide]);
 
-  const activeZone = zoneActive || zones.find((z) => !z.validee)?.code || zones[0]?.code || '';
+  const activeZone =
+    zoneActive ||
+    zones.find((z) => !z.validee && z.principale)?.code ||
+    zones.find((z) => !z.validee)?.code ||
+    zones[0]?.code ||
+    '';
   const zoneCourante = zones.find((z) => z.code === activeZone);
   const zoneValidee = zoneCourante?.validee ?? null;
 
@@ -318,12 +339,15 @@ export function ControleMensuel() {
       setSignatureControleur1('');
       setSignatureControleur2('');
       setTourSignature((t) => t + 1);
+      queryClient.invalidateQueries({ queryKey: ['parcs_bloques_controle_mensuel'] });
       if (res?.complet) {
         setValidated(true);
         return;
       }
       toast.success(`Activité « ${zoneCourante?.label ?? ''} » validée (${res?.zones_validees ?? '?'}/${res?.zones_total ?? '?'})`);
-      const suivante = zones.find((z) => !z.validee && z.code !== activeZone);
+      const suivante =
+        zones.find((z) => !z.validee && z.principale && z.code !== activeZone) ??
+        zones.find((z) => !z.validee && z.code !== activeZone);
       setZoneActive(suivante?.code ?? '');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: unknown) {
@@ -412,7 +436,7 @@ export function ControleMensuel() {
             <span>
               {zonesValidees}/{zones.length} activités validées
             </span>
-            <span>Chaque activité se valide séparément</span>
+            <span>★ = prioritaire (Trampoline, SoftPlay, Château gonflable)</span>
           </div>
         </div>
 
@@ -434,6 +458,7 @@ export function ControleMensuel() {
                 )}
               >
                 {fait ? '✓ ' : enCours ? '⏵ ' : z.fait > 0 ? '◐ ' : '○ '}
+                {z.principale && '★ '}
                 {z.label}
                 <span className={cn('ml-1.5 px-1.5 py-px rounded-lg text-[10px]', enCours ? 'bg-white/25' : 'bg-bg-app/30')}>
                   {z.fait}/{z.count}

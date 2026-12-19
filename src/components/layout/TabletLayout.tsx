@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GardeControleMensuel } from '@/components/layout/GardeControleMensuel';
 import { Outlet, NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { MenuDrawer } from '@/components/layout/MenuDrawer';
@@ -28,7 +29,9 @@ export function TabletLayout() {
     <div className="min-h-screen bg-transparent text-text flex flex-col max-w-[820px] mx-auto">
       <main className="flex-1 overflow-y-auto pb-20">
         <BandeauContactUrgence />
-        <Outlet />
+        <GardeControleMensuel>
+              <Outlet />
+            </GardeControleMensuel>
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 max-w-[820px] mx-auto bg-bg-sidebar p-2.5 px-3.5 grid grid-cols-5 gap-2 border-t border-white/[0.06]">

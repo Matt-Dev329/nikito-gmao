@@ -1,5 +1,6 @@
 import { EcranChargement } from '@/components/ui/EcranChargement';
 import { useEffect, useState, useCallback } from 'react';
+import { GardeControleMensuel } from '@/components/layout/GardeControleMensuel';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { ViewAsBanner } from './ViewAsBanner';
@@ -143,7 +144,9 @@ export function DashboardLayout() {
         <div style={{ paddingTop: mobileTopOffset + headerH, paddingBottom: bottomBarH + 12 }}>
           <main className="min-h-screen overflow-x-hidden">
             <BandeauContactUrgence />
-            <Outlet />
+            <GardeControleMensuel>
+              <Outlet />
+            </GardeControleMensuel>
           </main>
         </div>
 
@@ -258,7 +261,9 @@ export function DashboardLayout() {
         >
           <main className={cn('min-h-screen overflow-x-hidden bg-[linear-gradient(180deg,rgba(69,215,245,0.04),rgba(16,19,26,0)_260px)]', !isDesktop && 'pt-14')}>
             <BandeauContactUrgence />
-            <Outlet />
+            <GardeControleMensuel>
+              <Outlet />
+            </GardeControleMensuel>
           </main>
         </div>
       </SignalerContext.Provider>
