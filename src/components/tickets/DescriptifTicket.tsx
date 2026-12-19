@@ -74,7 +74,7 @@ export function DescriptifTicket({ incidentId, description }: { incidentId: stri
               {envoi ? 'Enregistrement…' : 'Enregistrer'}
             </button>
           </div>
-          <div className="text-[11px] text-faint mt-1.5">L'ancien texte reste visible dans l'historique du ticket.</div>
+          <div className="text-[11px] text-faint mt-1.5">L'ancien texte et l'auteur de la modification sont conservés dans l'historique.</div>
         </>
       ) : (
         <div className={description ? 'text-[14px] whitespace-pre-line' : 'text-[14px] text-faint'}>
