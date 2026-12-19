@@ -232,6 +232,20 @@ export function peutValiderTicket(
 }
 
 /**
+ * Modifier le descriptif d'un ticket : direction, chef de maintenance, directeur de parc
+ * (ses parcs) et manager principal (parcs où il a le badge MGR). Même règle en base :
+ * peut_modifier_descriptif_ticket.
+ */
+export function peutModifierDescriptif(
+  u: { role_code: string; parc_ids: string[]; parcs_manager_principal?: string[] } | null | undefined,
+  parcId: string | null | undefined
+): boolean {
+  if (!u) return false;
+  if (u.role_code === 'admin_it') return false;
+  return peutValiderTicket(u, parcId);
+}
+
+/**
  * Modifier la gravité ou le statut d'un ticket (même règle qu'en base :
  * changer_priorite_incident / changer_statut_ticket) : chef d'équipe,
  * direction et admin IT partout ; directeur de parc sur ses parcs. Ni les

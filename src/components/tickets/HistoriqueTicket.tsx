@@ -33,6 +33,7 @@ const LIBELLES: Record<string, { texte: string; icone: string; couleur?: string 
   intervention_debut: { texte: 'Intervention démarrée', icone: '▶️' },
   intervention_fin: { texte: 'Intervention terminée', icone: '⏹️' },
   resolu: { texte: 'Ticket résolu', icone: '✔️', couleur: 'text-green' },
+  descriptif_modifie: { texte: 'Descriptif modifié', icone: '✏️' },
 };
 
 const quand = (iso: string) =>

@@ -19,7 +19,8 @@ import { SuggestionReparation } from '@/components/tickets/SuggestionReparation'
 import { ModaleEnvoyerTicketMail, HistoriqueEnvoisMail, type EnvoiMail } from '@/components/tickets/ModaleEnvoyerTicketMail';
 import { NotesPartagees } from '@/components/shared/NotesPartagees';
 import { BoutonCatalogueKarting } from '@/components/karting/BoutonCatalogueKarting';
-import { estTechnicienKarting, peutValiderTicket, peutModifierTicket } from '@/lib/acces';
+import { estTechnicienKarting, peutValiderTicket, peutModifierTicket, peutModifierDescriptif } from '@/lib/acces';
+import { DescriptifTicket } from '@/components/tickets/DescriptifTicket';
 import { useCloturerIntervention } from '@/hooks/mutations';
 import { cloturerIntervention } from '@/hooks/mutations/useCloturerIntervention';
 import { TicketsMemeCause, type TicketLie } from '@/components/tickets/TicketsMemeCause';
@@ -103,6 +104,7 @@ export function Intervention() {
   // Modifier gravité / statut : gestion — direction, chef d'équipe, directeur de parc (ses parcs), admin IT
   const peutChangerStatut = peutModifierTicket(utilisateur, (equip?.parc_id ?? incident?.parc_ticket) as string | undefined);
   const [changementStatut, setChangementStatut] = useState(false);
+  const peutEditerDescriptif = peutModifierDescriptif(utilisateur, (equip?.parc_id ?? incident?.parc_ticket) as string | undefined);
   const [envoiMail, setEnvoiMail] = useState(false);
   const changementsStatut =
     (incident?.meta as { changements_statut?: { le: string; par_nom?: string; avant: string; apres: string; motif?: string | null }[] } | null)
@@ -548,6 +550,9 @@ export function Intervention() {
           </div>
           <HistoriqueEnvoisMail envois={envoisMail} />
         </div>
+        {peutEditerDescriptif && !estAnnule && (
+          <DescriptifTicket incidentId={incident.id as string} description={(incident.description as string | null) ?? null} />
+        )}
         {envoiMail && (
           <ModaleEnvoyerTicketMail
             incidentId={incident.id as string}
