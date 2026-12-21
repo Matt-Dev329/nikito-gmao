@@ -31,7 +31,8 @@ globalThis.fetch = (entree: Request | URL | string, init?: RequestInit) => {
  * Notifications (appli + mail) sur les contrôles, pour le chef d'équipe, les
  * directeurs de parc et les managers principaux du parc :
  *  - { mode: "fait", controle_id } : contrôle quotidien ou hebdo validé
- *    (appelé par le trigger trg_notifier_controle_fait) ;
+ *    (appelé par le trigger trg_notifier_controle_fait) ; contrôle mensuel
+ *    entièrement validé (toutes les activités) : chef d'équipe seulement, hors MAR ;
  *  - { mode: "verifier" } : contrôle quotidien toujours pas fait 30 min
  *    après l'ouverture du parc (appelé toutes les 10 min par pg_cron) ;
  *    contrôle hebdo de la semaine (mardi → lundi) pas encore validé : rappel
@@ -60,7 +61,7 @@ const decaler = (date: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 const jjmm = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
-const LIBELLES: Record<string, string> = { quotidien: "quotidien", hebdo: "hebdomadaire" };
+const LIBELLES: Record<string, string> = { quotidien: "quotidien", hebdo: "hebdomadaire", mensuel: "mensuel" };
 
 type Evenement = "fait" | "non_fait";
 
@@ -148,7 +149,7 @@ Deno.serve(async (req: Request) => {
   const siteUrl = Deno.env.get("SITE_URL") || "https://nikito.tech";
 
   /** Chef d'équipe (tous les parcs), directeurs et managers principaux du parc */
-  async function destinataires(parcId: string) {
+  async function destinataires(parcId: string, chefSeulement = false) {
     const { data: liens } = await service
       .from("parcs_utilisateurs")
       .select("utilisateur_id, est_manager")
@@ -162,19 +163,28 @@ Deno.serve(async (req: Request) => {
     return (users ?? []).filter((u: { id: string; roles: unknown }) => {
       const role = (u.roles as { code: string }).code;
       if (role === "chef_maintenance") return true;
+      if (chefSeulement) return false;
       if (role === "directeur_parc") return duParc.has(u.id);
       return duParc.get(u.id) === true;
     }) as { id: string; prenom: string; email: string | null }[];
   }
 
-  async function envoyer(parc: { id: string; nom: string }, type: string, date: string, evenement: Evenement, titre: string, texte: string) {
+  async function envoyer(
+    parc: { id: string; nom: string },
+    type: string,
+    date: string,
+    evenement: Evenement,
+    titre: string,
+    texte: string,
+    chefSeulement = false,
+  ) {
     // Une seule fois par parc, type, date et événement
     const { error: dejaEnvoye } = await service
       .from("notifications_controles_envoyees")
       .insert({ parc_id: parc.id, type, date_controle: date, evenement });
     if (dejaEnvoye) return 0;
 
-    const liste = await destinataires(parc.id);
+    const liste = await destinataires(parc.id, chefSeulement);
     const couleur = evenement === "fait" ? "#22C55E" : "#FF4D6D";
     for (const u of liste) {
       await service.rpc("notifier_push", { p_utilisateur_id: u.id, p_titre: titre, p_corps: texte, p_url: "/gmao/controles" });
@@ -201,13 +211,31 @@ Deno.serve(async (req: Request) => {
     if (corps.mode === "fait") {
       const { data: c } = await service
         .from("controles")
-        .select("id, parc_id, type, date_planifiee, statut, est_formation, realise_par_nom, date_validation, parcs(id, nom)")
+        .select("id, parc_id, type, date_planifiee, statut, est_formation, realise_par_nom, date_validation, parcs(id, nom, code)")
         .eq("id", String(corps.controle_id ?? ""))
         .maybeSingle();
-      if (!c || c.statut !== "valide" || c.est_formation || !["quotidien", "hebdo"].includes(c.type)) {
+      if (!c || c.statut !== "valide" || c.est_formation || !["quotidien", "hebdo", "mensuel"].includes(c.type)) {
         return repondre({ success: true, envoye: 0 });
       }
-      const parc = c.parcs as unknown as { id: string; nom: string };
+      const parc = c.parcs as unknown as { id: string; nom: string; code: string };
+      if (c.type === "mensuel") {
+        // Marseille : aucune notification
+        if (parc.code === "MAR") return repondre({ success: true, envoye: 0 });
+        const mois = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+          new Date(`${c.date_planifiee}T12:00:00Z`),
+        );
+        const dernier = c.realise_par_nom ? ` La dernière activité a été validée par ${c.realise_par_nom}.` : "";
+        const n = await envoyer(
+          parc,
+          "mensuel",
+          c.date_planifiee,
+          "fait",
+          `✅ Contrôle mensuel terminé · ${parc.nom}`,
+          `Toutes les activités du contrôle mensuel de ${mois} de ${parc.nom} sont validées.${dernier}`,
+          true,
+        );
+        return repondre({ success: true, envoye: n });
+      }
       const heure = c.date_validation ? ` à ${heureParis(c.date_validation)}` : "";
       const par = c.realise_par_nom ? ` par ${c.realise_par_nom}` : "";
       const n = await envoyer(
