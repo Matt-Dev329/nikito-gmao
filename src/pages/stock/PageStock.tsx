@@ -162,6 +162,7 @@ function ContenuStock() {
   const [domaineFiltre, setDomaineFiltre] = useState<string | null>(null);
   const [pieceARanger, setPieceARanger] = useState<PieceDetacheeAvecJoins | null>(null);
   const [pieceSeuils, setPieceSeuils] = useState<PieceDetacheeAvecJoins | null>(null);
+  const [inventaire, setInventaire] = useState<{ titre: string; pieces: PieceDetacheeAvecJoins[] } | null>(null);
 
   const filtrees = useMemo(() => {
     let result = pieces ?? [];
@@ -346,8 +347,18 @@ function ContenuStock() {
               <div className="flex flex-col gap-4 md:pl-3 md:border-l border-white/[0.06]">
                 {domaines.map(([domaine, liste]) => (
                   <div key={domaine}>
-                    <h3 className="text-[12px] text-nikito-cyan font-semibold mb-1">
-                      {domaine} <span className="text-faint font-normal">· {liste.length}</span>
+                    <h3 className="text-[12px] text-nikito-cyan font-semibold mb-1 flex items-center gap-3">
+                      <span>
+                        {domaine} <span className="text-faint font-normal">· {liste.length}</span>
+                      </span>
+                      {peutEntrer && (
+                        <button
+                          onClick={() => setInventaire({ titre: `${parc} · ${domaine}`, pieces: liste })}
+                          className="text-[11px] font-medium text-nikito-cyan border border-nikito-cyan/30 rounded-md px-2 py-0.5 hover:bg-nikito-cyan/10"
+                        >
+                          📋 Inventaire
+                        </button>
+                      )}
                     </h3>
                   <div className="overflow-x-auto -mx-4 md:mx-0">
                     <table className="w-full min-w-[700px] text-[13px]">
@@ -389,7 +400,7 @@ function ContenuStock() {
                                     {p.stock_max}
                                     {p.produit_commande_id && (
                                       <span
-                                        title="Commande automatique chaque matin quand le stock est au mini"
+                                        title="Commande automatique le lundi à 6 h quand le stock est au mini"
                                         className="ml-1.5 text-[10px] bg-nikito-cyan/15 text-nikito-cyan px-1.5 py-0.5 rounded"
                                       >
                                         Auto
@@ -523,6 +534,9 @@ function ContenuStock() {
 
       {pieceARanger && <ModaleRangerPiece piece={pieceARanger} onClose={() => setPieceARanger(null)} />}
       {pieceSeuils && <ModaleSeuils piece={pieceSeuils} onClose={() => setPieceSeuils(null)} />}
+      {inventaire && (
+        <ModaleInventaire titre={inventaire.titre} pieces={inventaire.pieces} onClose={() => setInventaire(null)} />
+      )}
 
       {modaleCreer && (
         <ModaleCreerPiece
@@ -639,6 +653,108 @@ function ModaleCreerPiece({
   );
 }
 
+/** Inventaire d'un rayon : on saisit le nombre réel de cartons de chaque produit. */
+function ModaleInventaire({
+  titre,
+  pieces,
+  onClose,
+}: {
+  titre: string;
+  pieces: PieceDetacheeAvecJoins[];
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [comptes, setComptes] = useState<Record<string, number>>(() =>
+    Object.fromEntries(pieces.map((p) => [p.id, p.stock_actuel]))
+  );
+  const aCommander = pieces.filter((p) => p.stock_max && p.produit_commande_id && (comptes[p.id] ?? 0) <= p.stock_min);
+  const enregistrer = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc('inventaire_stock', {
+        p_comptes: pieces.map((p) => ({ piece_id: p.id, quantite: comptes[p.id] ?? 0 })),
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['pieces_detachees'] });
+      toast.success(
+        aCommander.length
+          ? `Inventaire enregistré · ${aCommander.length} produit(s) partiront dans la commande de lundi 6 h`
+          : 'Inventaire enregistré'
+      );
+      onClose();
+    },
+  });
+  return (
+    <div className="fixed inset-0 z-[150] bg-black/60 flex items-end md:items-center justify-center md:p-4">
+      <div className="w-full md:max-w-[560px] bg-bg-card rounded-t-[18px] md:rounded-[18px] border border-nikito-cyan/15 p-5 md:p-6 max-h-[90vh] flex flex-col">
+        <div className="flex justify-between items-start mb-3">
+          <div>
+            <div className="text-[11px] text-dim tracking-[1.2px] uppercase">Inventaire</div>
+            <div className="text-[18px] font-semibold mt-0.5">{titre}</div>
+          </div>
+          <button
+            onClick={onClose}
+            className="bg-bg-deep border border-white/[0.08] text-dim w-[34px] h-[34px] rounded-[10px] text-base flex items-center justify-center"
+          >
+            &times;
+          </button>
+        </div>
+        <p className="text-[12px] text-dim mb-3">
+          Compte ce qu&apos;il y a vraiment en réserve et saisis le nombre pour chaque produit. Ce qui est au mini
+          ou en dessous part dans la commande automatique du <b className="text-text">lundi à 6 h</b>.
+        </p>
+        <div className="flex-1 overflow-y-auto flex flex-col gap-2 mb-4">
+          {pieces.map((p) => {
+            const auMini = !!p.stock_max && !!p.produit_commande_id && (comptes[p.id] ?? 0) <= p.stock_min;
+            return (
+              <div key={p.id} className="flex items-center gap-3 bg-bg-deep rounded-[10px] px-3 py-2">
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-medium truncate">{p.nom}</div>
+                  <div className="text-[11px] text-dim">
+                    {p.stock_max ? `Mini ${p.stock_min} · Maxi ${p.stock_max}` : 'Pas de commande auto'}
+                    {auMini && <span className="ml-2 text-amber font-semibold">→ à commander</span>}
+                  </div>
+                </div>
+                <ChampQuantite
+                  valeur={comptes[p.id] ?? 0}
+                  onChange={(v) => setComptes((c) => ({ ...c, [p.id]: v }))}
+                  min={0}
+                  className="w-[90px] bg-bg-card border border-white/[0.08] rounded-[10px] p-2 text-text text-[14px] text-center outline-none focus:border-nikito-cyan min-h-[44px]"
+                />
+              </div>
+            );
+          })}
+        </div>
+        {enregistrer.isError && (
+          <div className="text-red text-[12px] mb-3 bg-red/10 rounded-lg p-3">
+            Erreur : {(enregistrer.error as Error).message}
+          </div>
+        )}
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end">
+          <button
+            onClick={onClose}
+            className="bg-transparent border border-white/15 text-dim px-4 py-2.5 rounded-[10px] text-xs min-h-[44px]"
+          >
+            Annuler
+          </button>
+          <button
+            onClick={() => enregistrer.mutate()}
+            disabled={enregistrer.isPending}
+            className={cn(
+              'bg-gradient-cta text-text px-6 py-2.5 rounded-[10px] text-[13px] font-bold min-h-[44px]',
+              enregistrer.isPending && 'opacity-40 cursor-not-allowed'
+            )}
+          >
+            {enregistrer.isPending ? '...' : "Valider l'inventaire"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Réglage du mini et du maxi : avec un maxi, ALBA commande tout seul chaque matin. */
 function ModaleSeuils({ piece, onClose }: { piece: PieceDetacheeAvecJoins; onClose: () => void }) {
   const qc = useQueryClient();
@@ -690,7 +806,7 @@ function ModaleSeuils({ piece, onClose }: { piece: PieceDetacheeAvecJoins; onClo
         <div className="text-[12px] text-dim bg-bg-deep rounded-[10px] p-3 mb-4 leading-relaxed">
           {auto ? (
             <>
-              Chaque matin, si le stock est à <b className="text-text">{mini}</b> ou moins, ALBA passe la commande
+              Chaque lundi à 6 h, si le stock est à <b className="text-text">{mini}</b> ou moins, ALBA passe la commande
               automatiquement pour remonter à <b className="text-text">{maxi}</b> (stock actuel : {piece.stock_actuel}).
             </>
           ) : maxi > 0 ? (
