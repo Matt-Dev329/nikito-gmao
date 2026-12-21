@@ -161,6 +161,7 @@ function ContenuStock() {
   const [parcFiltre, setParcFiltre] = useFiltreParc(null, 'libelle');
   const [domaineFiltre, setDomaineFiltre] = useState<string | null>(null);
   const [pieceARanger, setPieceARanger] = useState<PieceDetacheeAvecJoins | null>(null);
+  const [pieceSeuils, setPieceSeuils] = useState<PieceDetacheeAvecJoins | null>(null);
 
   const filtrees = useMemo(() => {
     let result = pieces ?? [];
@@ -356,7 +357,8 @@ function ContenuStock() {
                           <th className="text-left py-2.5 px-3 font-medium">Nom</th>
                           <th className="text-left py-2.5 px-3 font-medium">Fournisseur</th>
                           <th className="text-right py-2.5 px-3 font-medium">Stock</th>
-                          <th className="text-right py-2.5 px-3 font-medium">Seuil</th>
+                          <th className="text-right py-2.5 px-3 font-medium">Mini</th>
+                          <th className="text-right py-2.5 px-3 font-medium">Maxi</th>
                           <th className="text-right py-2.5 px-3 font-medium">Prix HT</th>
                           <th className="text-left py-2.5 px-3 font-medium">Emplacement</th>
                           <th className="text-right py-2.5 px-4 font-medium">Actions</th>
@@ -381,6 +383,23 @@ function ContenuStock() {
                                 )}
                               </td>
                               <td className="py-3 px-3 text-right text-dim">{p.stock_min}</td>
+                              <td className="py-3 px-3 text-right text-dim whitespace-nowrap">
+                                {p.stock_max ? (
+                                  <>
+                                    {p.stock_max}
+                                    {p.produit_commande_id && (
+                                      <span
+                                        title="Commande automatique chaque matin quand le stock est au mini"
+                                        className="ml-1.5 text-[10px] bg-nikito-cyan/15 text-nikito-cyan px-1.5 py-0.5 rounded"
+                                      >
+                                        Auto
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  '—'
+                                )}
+                              </td>
                               <td className="py-3 px-3 text-right text-dim">
                                 {p.prix_unitaire_ht != null ? `${Number(p.prix_unitaire_ht).toFixed(2)} EUR` : '—'}
                               </td>
@@ -388,6 +407,14 @@ function ContenuStock() {
                               <td className="py-3 px-4 text-right whitespace-nowrap">
                                 {peutSortir ? (
                                   <>
+                                    {gestionnaireStock && (
+                                      <button
+                                        onClick={() => setPieceSeuils(p)}
+                                        className="text-nikito-cyan text-[11px] font-medium mr-3 hover:underline"
+                                      >
+                                        Mini/Maxi
+                                      </button>
+                                    )}
                                     {peutEntrer && (
                                       <button
                                         onClick={() => setPieceARanger(p)}
@@ -495,6 +522,7 @@ function ContenuStock() {
       )}
 
       {pieceARanger && <ModaleRangerPiece piece={pieceARanger} onClose={() => setPieceARanger(null)} />}
+      {pieceSeuils && <ModaleSeuils piece={pieceSeuils} onClose={() => setPieceSeuils(null)} />}
 
       {modaleCreer && (
         <ModaleCreerPiece
@@ -604,6 +632,95 @@ function ModaleCreerPiece({
             className={cn('bg-gradient-cta text-text px-6 py-2.5 rounded-[10px] text-[13px] font-bold min-h-[44px]', (!reference.trim() || !nom.trim() || creer.isPending) && 'opacity-40 cursor-not-allowed')}
           >
             {creer.isPending ? 'Creation...' : 'Creer'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Réglage du mini et du maxi : avec un maxi, ALBA commande tout seul chaque matin. */
+function ModaleSeuils({ piece, onClose }: { piece: PieceDetacheeAvecJoins; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [mini, setMini] = useState(piece.stock_min);
+  const [maxi, setMaxi] = useState(piece.stock_max ?? 0);
+  const enregistrer = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc('regler_seuils_piece', {
+        p_piece_id: piece.id,
+        p_stock_min: mini,
+        p_stock_max: maxi,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['pieces_detachees'] });
+      toast.success('Mini et maxi enregistrés');
+      onClose();
+    },
+  });
+  const invalide = maxi > 0 && maxi <= mini;
+  const auto = maxi > 0 && !!piece.produit_commande_id;
+  return (
+    <div className="fixed inset-0 z-[150] bg-black/60 flex items-end md:items-center justify-center md:p-4">
+      <div className="w-full md:max-w-[440px] bg-bg-card rounded-t-[18px] md:rounded-[18px] border border-nikito-cyan/15 p-5 md:p-6">
+        <div className="flex justify-between items-start mb-4">
+          <div>
+            <div className="text-[11px] text-dim tracking-[1.2px] uppercase">
+              Stock {piece.parc?.code ? `· ${piece.parc.code}` : ''}
+            </div>
+            <div className="text-[18px] font-semibold mt-0.5">{piece.nom}</div>
+          </div>
+          <button
+            onClick={onClose}
+            className="bg-bg-deep border border-white/[0.08] text-dim w-[34px] h-[34px] rounded-[10px] text-base flex items-center justify-center"
+          >
+            &times;
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 mb-3">
+          <Field label="Mini">
+            <ChampQuantite valeur={mini} onChange={setMini} min={0} className={CLASSE_CHAMP} />
+          </Field>
+          <Field label="Maxi (0 = pas de commande auto)">
+            <ChampQuantite valeur={maxi} onChange={setMaxi} min={0} className={CLASSE_CHAMP} />
+          </Field>
+        </div>
+        <div className="text-[12px] text-dim bg-bg-deep rounded-[10px] p-3 mb-4 leading-relaxed">
+          {auto ? (
+            <>
+              Chaque matin, si le stock est à <b className="text-text">{mini}</b> ou moins, ALBA passe la commande
+              automatiquement pour remonter à <b className="text-text">{maxi}</b> (stock actuel : {piece.stock_actuel}).
+            </>
+          ) : maxi > 0 ? (
+            "Cette pièce n'est pas reliée à un produit du catalogue de commandes : pas de commande automatique."
+          ) : (
+            'Sans maxi, ALBA signale seulement le stock critique, sans commander.'
+          )}
+        </div>
+        {invalide && <div className="text-red text-[12px] mb-3">Le maxi doit être plus grand que le mini.</div>}
+        {enregistrer.isError && (
+          <div className="text-red text-[12px] mb-3 bg-red/10 rounded-lg p-3">
+            Erreur : {(enregistrer.error as Error).message}
+          </div>
+        )}
+        <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:justify-end">
+          <button
+            onClick={onClose}
+            className="bg-transparent border border-white/15 text-dim px-4 py-2.5 rounded-[10px] text-xs min-h-[44px]"
+          >
+            Annuler
+          </button>
+          <button
+            onClick={() => enregistrer.mutate()}
+            disabled={invalide || enregistrer.isPending}
+            className={cn(
+              'bg-gradient-cta text-text px-6 py-2.5 rounded-[10px] text-[13px] font-bold min-h-[44px]',
+              (invalide || enregistrer.isPending) && 'opacity-40 cursor-not-allowed'
+            )}
+          >
+            {enregistrer.isPending ? '...' : 'Enregistrer'}
           </button>
         </div>
       </div>

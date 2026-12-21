@@ -245,6 +245,10 @@ export interface PieceDetachee {
   fournisseur_id: string | null;
   stock_actuel: number;
   stock_min: number;
+  /** Stock maxi : commande automatique (maxi − stock) quand le stock passe au mini */
+  stock_max?: number | null;
+  /** Produit du catalogue commandé automatiquement */
+  produit_commande_id?: string | null;
   prix_unitaire_ht: number | null;
   delai_reappro_jours: number | null;
   emplacement: string | null;
