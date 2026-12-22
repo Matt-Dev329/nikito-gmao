@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { getNavIcon } from './NavIcons';
 import type { RoleUtilisateur } from '@/types/database';
 import { useAccesCommandes } from '@/hooks/queries/useCommandes';
-import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, rolesSimulables, voitAnalysePannes, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, rolesSimulables, voitAnalysePannes, voitAnalysesPrestataires, voitStats, voitTableauDeBord, voitVehicules } from '@/lib/acces';
 import { useAuth } from '@/hooks/useAuth';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { ViewAsSelector } from './ViewAsSelector';
@@ -30,6 +30,7 @@ interface DrawerItem {
   /** Réservé au propriétaire du tableau de bord (Ryad), cf voitTableauDeBord */
   proprietaireSeul?: boolean;
   statsSeul?: boolean;
+  vehiculesSeul?: boolean;
   analysePannes?: boolean;
 }
 
@@ -67,6 +68,7 @@ const pilotageItems: DrawerItem[] = [
 const espaceItems: DrawerItem[] = [
   { to: '/gmao/bloc-notes', label: 'Bloc-notes', iconLabel: 'Bloc-notes', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], proprietaireSeul: true },
   { to: '/gmao/projets', label: 'Projets', iconLabel: 'Projets', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], proprietaireSeul: true },
+  { to: '/gmao/vehicules', label: 'Véhicules', iconLabel: 'Véhicules', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], vehiculesSeul: true },
 ];
 
 const configItems: DrawerItem[] = [
@@ -153,7 +155,8 @@ export function MobileMoreDrawer({ open, onClose, roleCode, onSignOut }: MobileM
             (!!it.analysePannes && voitAnalysePannes(utilisateur)) ||
             (it.to === '/gmao/catalogue-karting' && karting)) &&
         (!it.proprietaireSeul || voitTableauDeBord(utilisateur)) &&
-        (!it.statsSeul || voitStats(utilisateur))
+        (!it.statsSeul || voitStats(utilisateur)) &&
+        (!it.vehiculesSeul || voitVehicules(utilisateur))
     );
 
   const visiblePilotage = filterByRole(pilotageItems);

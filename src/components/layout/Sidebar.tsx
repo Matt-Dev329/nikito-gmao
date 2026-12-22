@@ -15,7 +15,7 @@ import { useTechnicienKartingEffectif, useViewAs } from '@/hooks/useViewAs';
 import { useParcCourant } from '@/hooks/useParcCourant';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useAccesCommandes } from '@/hooks/queries/useCommandes';
-import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, estTechnicienArcade, rolesAttribuables, voitAnalysePannes, voitAnalysesPrestataires, voitStats, voitTableauDeBord } from '@/lib/acces';
+import { ROLES_STOCK, ROLES_PILOTAGE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_ANALYSE_CAUSES, ROLES_BONS_LECTURE, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, cheminOuvertTechnicienKarting, estManagerPrincipal, estTechnicienArcade, rolesAttribuables, voitAnalysePannes, voitAnalysesPrestataires, voitStats, voitTableauDeBord, voitVehicules } from '@/lib/acces';
 import type { RoleUtilisateur } from '@/types/database';
 
 const TOUR_KEYS: Record<string, string> = {
@@ -62,6 +62,8 @@ interface NavItem {
   proprietaireSeul?: boolean;
   /** Onglet Stats : Ryad + comptes autorisés (voitStats) */
   statsSeul?: boolean;
+  /** Suivi des véhicules : comptes autorisés (voitVehicules) */
+  vehiculesSeul?: boolean;
   /** Analyse des pannes (arcade / maintenance / karting, un onglet par domaine autorisé) */
   analysePannes?: boolean;
   end?: boolean;
@@ -119,6 +121,7 @@ const sections: { titre: string; items: NavItem[] }[] = [
     items: [
       { to: '/gmao/bloc-notes', label: 'Bloc-notes', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], proprietaireSeul: true },
       { to: '/gmao/projets', label: 'Projets', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], proprietaireSeul: true },
+      { to: '/gmao/vehicules', label: 'Véhicules', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'], vehiculesSeul: true },
     ],
   },
   {
@@ -307,7 +310,8 @@ export function Sidebar({ user, roleAffiche, roleCode, realRoleCode, compact = f
                 (it.to === '/gmao/catalogue-karting' && karting)) &&
             (!it.featureCode || hasAccess(it.featureCode) || (!!it.gestionnaireCommandes && estGestionnaire)) &&
             (!it.proprietaireSeul || voitTableauDeBord(utilisateur)) &&
-            (!it.statsSeul || voitStats(utilisateur))
+            (!it.statsSeul || voitStats(utilisateur)) &&
+            (!it.vehiculesSeul || voitVehicules(utilisateur))
           );
           if (itemsVisibles.length === 0) return null;
           const pageIci = itemsVisibles.some((it) => location.pathname === it.to || location.pathname.startsWith(`${it.to}/`));

@@ -20,6 +20,8 @@ export interface UtilisateurMetier {
   lecture_demandes_prestataires?: boolean;
   /** Onglet Stats ouvert à ce compte (en plus de Ryad) */
   acces_stats?: boolean;
+  /** Suivi des véhicules de la société (Ryad + Matthieu) */
+  acces_vehicules?: boolean;
   consentement_gps: boolean;
   tour_vu: boolean;
   /** Déconnexion automatique après N minutes d'inactivité (null : jamais) */
@@ -103,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase
       .from('utilisateurs')
       .select(
-        `id, email, nom, prenom, trigramme, consentement_gps, tour_vu, peut_intervenir, profil_technicien, deconnexion_inactivite_min, lecture_demandes_prestataires, acces_stats,
+        `id, email, nom, prenom, trigramme, consentement_gps, tour_vu, peut_intervenir, profil_technicien, deconnexion_inactivite_min, lecture_demandes_prestataires, acces_stats, acces_vehicules,
          roles!inner(code),
          parcs_utilisateurs(parc_id, est_manager)`
       )
@@ -132,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             profil_technicien: (d.profil_technicien as string | null) ?? null,
             lecture_demandes_prestataires: (d.lecture_demandes_prestataires as boolean | null) ?? false,
             acces_stats: (d.acces_stats as boolean | null) ?? false,
+            acces_vehicules: (d.acces_vehicules as boolean | null) ?? false,
             deconnexion_inactivite_min: (d.deconnexion_inactivite_min as number | null) ?? null,
           });
         }

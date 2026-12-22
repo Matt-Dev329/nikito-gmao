@@ -69,6 +69,11 @@ export function voitStats(u: { email?: string | null; acces_stats?: boolean } | 
   return voitTableauDeBord(u) || u?.acces_stats === true;
 }
 
+/** Suivi des véhicules de la société : comptes utilisateurs.acces_vehicules (même règle en base : acces_vehicules) */
+export function voitVehicules(u: { acces_vehicules?: boolean } | null | undefined): boolean {
+  return u?.acces_vehicules === true;
+}
+
 /**
  * Analyse arcade (stats des pannes + process de réparation) : Ryad et comptes Stats,
  * la direction, les techniciens arcade et le compte « consultation arcade »

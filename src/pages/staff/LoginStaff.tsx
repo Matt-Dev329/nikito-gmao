@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/ui/Logo';
 import { useParcs } from '@/hooks/queries/useReferentiel';
 import { supabase } from '@/lib/supabase';
@@ -28,6 +28,8 @@ function loadTabletParc(): { id: string; code: string; nom: string } | null {
 
 export function LoginStaff() {
   const navigate = useNavigate();
+  // Retour vers une page précise après connexion (ex. QR code des véhicules)
+  const retour = (useLocation().state as { from?: string } | null)?.from ?? null;
   const { data: parcs } = useParcs();
   const savedParc = loadTabletParc();
   const [etape, setEtape] = useState<Etape>(savedParc ? 'pin' : 'parc');
@@ -87,6 +89,11 @@ export function LoginStaff() {
         connecte_le: new Date().toISOString(),
       })
     );
+    if (retour) {
+      // Téléphone perso (QR code) : ne pas marquer l'appareil comme tablette du parc
+      navigate(retour, { replace: true });
+      return;
+    }
     localStorage.setItem('alba:device_kind', 'tablet-fixed');
     localStorage.setItem('alba:tablet_parc', JSON.stringify({ id: parcChoisi.id, code: parcChoisi.code, nom: parcChoisi.nom }));
     navigate('/staff/controle-ouverture', { replace: true });

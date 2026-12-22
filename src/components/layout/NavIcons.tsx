@@ -246,6 +246,7 @@ export function IconConformite({ className = s }: { className?: string }) {
 const iconMap: Record<string, (props: { className?: string }) => JSX.Element> = {
   'Tableau de bord': IconTableauBord,
   Stats: IconTableauBord,
+  'Véhicules': IconFlotte,
   'Analyse des pannes': IconTableauBord,
   'Procédures': IconConformite,
   'Mon parc': IconParc,

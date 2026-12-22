@@ -24,6 +24,8 @@ const AcceptationInvitation = page(() => import('@/pages/auth/AcceptationInvitat
 const SelectParcPage = page(() => import('@/pages/auth/SelectParcPage'), 'SelectParcPage');
 const TableauDeBord = page(() => import('@/pages/direction/TableauDeBord'), 'TableauDeBord');
 const PageStats = page(() => import('@/pages/stats/PageStats'), 'PageStats');
+const PageVehicules = page(() => import('@/pages/vehicules/PageVehicules'), 'PageVehicules');
+const PageEmpruntVehicule = page(() => import('@/pages/vehicules/PageEmpruntVehicule'), 'PageEmpruntVehicule');
 const PageAnalyses = page(() => import('@/pages/arcade/PageAnalyseArcade'), 'PageAnalyses');
 const PageProcedures = page(() => import('@/pages/procedures/PageProcedures'), 'PageProcedures');
 const PageProceduresStaff = page(() => import('@/pages/procedures/PageProcedures'), 'PageProceduresStaff');
@@ -128,6 +130,7 @@ export function App() {
         <Route path="/invitation/:token" element={<AcceptationInvitation />} />
         <Route path="/staff/login" element={<LoginStaff />} />
         <Route path="/arcade" element={<PageConsultationArcade />} />
+        <Route path="/vehicule" element={<PageEmpruntVehicule />} />
 
         <Route
           path="/gmao/select-parc"
@@ -149,6 +152,7 @@ export function App() {
           <Route index element={<AccueilParRole />} />
           <Route path="operations" element={<Operations />} />
           <Route path="stats" element={<PageStats />} />
+          <Route path="vehicules" element={<PageVehicules />} />
           <Route path="analyses" element={<PageAnalyses />} />
           <Route path="tableau-de-bord" element={<TableauDeBord />} />
           <Route path="procedures" element={<PageProcedures />} />
