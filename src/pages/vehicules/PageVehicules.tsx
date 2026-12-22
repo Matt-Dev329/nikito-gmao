@@ -196,7 +196,7 @@ function CarteVoiture({ voiture: v, emprunt, onOuvrir }: { voiture: Voiture; emp
         </span>
       </div>
       <div className="text-[14px] font-semibold">{libelle(v) || 'Véhicule'}</div>
-      <div className="text-[13px] text-dim">{km(v.kilometrage)}</div>
+      <div className="text-[13px] text-dim">{v.kilometrage > 0 ? km(v.kilometrage) : 'Kilométrage à renseigner'}</div>
       {emprunt && (
         <div className="text-[12px] text-nikito-violet">
           {emprunt.emprunteur_nom} depuis le {dateHeureFr(emprunt.pris_le)}
