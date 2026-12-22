@@ -277,24 +277,50 @@ function Formulaire({
 
   return (
     <div className="bg-bg-card rounded-xl border border-white/[0.06] p-4 grid gap-3">
-      <label className={etiquette}>
+      <div className={etiquette}>
         Voiture *
-        <select value={vehiculeId} onChange={(e) => setVehiculeId(e.target.value)} className={champ}>
-          <option value="">{choix.length === 0 ? (sens === 'prendre' ? 'Aucune voiture disponible' : 'Aucune voiture à rendre') : 'Choisis la voiture'}</option>
-          {choix.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.immatriculation} · {v.libelle}
-              {sens === 'rendre' && v.emprunte_par ? ` (${v.emprunte_par})` : ''}
-            </option>
-          ))}
-        </select>
-      </label>
-      {sens === 'rendre' && vehicule?.pris_le && (
-        <div className="text-[13px] text-dim -mt-1">
-          Prise par {vehicule.emprunte_par} le {dateHeureFr(vehicule.pris_le)}
-          {(vehicule.km_depart ?? 0) > 0 && ` à ${fmtKm(vehicule.km_depart!)}`}
+        <div className="grid gap-1.5">
+          {donnees.vehicules.map((v) => {
+            const empruntee = !!v.emprunt_id;
+            const possible = choix.some((c) => c.id === v.id);
+            const choisie = vehiculeId === v.id;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                disabled={!possible}
+                onClick={() => setVehiculeId(v.id)}
+                className={cn(
+                  'text-left rounded-[10px] border px-3 py-2 min-h-[52px] transition-colors',
+                  choisie ? 'border-nikito-cyan bg-nikito-cyan/10' : 'border-white/[0.08] bg-bg-deep',
+                  !possible && 'opacity-45'
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <span className={cn('w-4 h-4 rounded-full border-2 flex-shrink-0', choisie ? 'border-nikito-cyan bg-nikito-cyan' : 'border-white/[0.25]')} />
+                  <span className="font-mono font-bold text-text text-[14px]">{v.immatriculation}</span>
+                  <span className="text-[13px] text-dim truncate">{v.libelle}</span>
+                  <span
+                    className={cn(
+                      'ml-auto text-[11px] px-2 py-0.5 rounded font-semibold whitespace-nowrap',
+                      empruntee ? 'bg-nikito-violet/15 text-nikito-violet' : 'bg-green/15 text-green'
+                    )}
+                  >
+                    {empruntee ? 'Empruntée' : 'Disponible'}
+                  </span>
+                </div>
+                {empruntee && (
+                  <div className="text-[12px] text-dim mt-0.5 pl-6">
+                    Par {v.emprunte_par}
+                    {v.pris_le && ` depuis le ${dateHeureFr(v.pris_le)}`}
+                    {v.retour_prevu_le ? ` · retour prévu ${dateHeureFr(v.retour_prevu_le)}` : ' · retour non précisé'}
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
-      )}
+      </div>
 
       {anonyme ? (
         <div className="grid grid-cols-2 gap-2">
