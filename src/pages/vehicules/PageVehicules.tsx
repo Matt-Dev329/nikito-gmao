@@ -22,6 +22,13 @@ interface Voiture {
   revision_km: number | null;
   assurance_echeance: string | null;
   notes: string | null;
+  vin: string | null;
+  mise_en_circulation: string | null;
+  date_achat: string | null;
+  prix_achat: number | null;
+  assureur: string | null;
+  contrat_assurance: string | null;
+  traceur_imei: string | null;
 }
 
 interface Emprunt {
@@ -242,6 +249,13 @@ function ChampsVoiture({
       {ligne('prochaine_revision', 'Prochaine révision (date)', 'date')}
       {ligne('revision_km', 'Prochaine révision (km)', 'number')}
       {ligne('assurance_echeance', 'Échéance assurance', 'date')}
+      {ligne('assureur', 'Assureur', 'text', 'MMA')}
+      {ligne('contrat_assurance', 'N° de contrat d’assurance')}
+      {ligne('vin', 'N° de série (VIN)')}
+      {ligne('mise_en_circulation', 'Mise en circulation', 'date')}
+      {ligne('date_achat', 'Date d’achat', 'date')}
+      {ligne('prix_achat', 'Prix d’achat TTC (€)', 'text')}
+      {ligne('traceur_imei', 'Traceur GPS (IMEI)')}
       <label className="grid gap-1 text-[12px] text-dim sm:col-span-2">
         Notes
         <textarea
@@ -268,6 +282,13 @@ const versValeurs = (v: Voiture): Record<string, string> => ({
   revision_km: v.revision_km?.toString() ?? '',
   assurance_echeance: v.assurance_echeance ?? '',
   notes: v.notes ?? '',
+  vin: v.vin ?? '',
+  mise_en_circulation: v.mise_en_circulation ?? '',
+  date_achat: v.date_achat ?? '',
+  prix_achat: v.prix_achat?.toString() ?? '',
+  assureur: v.assureur ?? '',
+  contrat_assurance: v.contrat_assurance ?? '',
+  traceur_imei: v.traceur_imei ?? '',
 });
 function versLigne(val: Record<string, string>) {
   const immat = (val.immatriculation ?? '').trim().toUpperCase();
@@ -276,6 +297,9 @@ function versLigne(val: Record<string, string>) {
   for (const [cle, n] of Object.entries(nombres)) {
     if (n != null && (!Number.isInteger(n) || n < 0)) throw new Error(`Valeur invalide : ${cle.replace('_', ' ')}`);
   }
+  const prixTexte = (val.prix_achat ?? '').replace(/\s/g, '').replace(',', '.');
+  const prix = prixTexte === '' ? null : Number(prixTexte);
+  if (prix != null && (!Number.isFinite(prix) || prix < 0)) throw new Error('Prix d’achat invalide');
   return {
     immatriculation: immat,
     marque: val.marque?.trim() || null,
@@ -287,6 +311,13 @@ function versLigne(val: Record<string, string>) {
     revision_km: nombres.revision_km || null,
     assurance_echeance: val.assurance_echeance || null,
     notes: val.notes?.trim() || null,
+    vin: val.vin?.trim().toUpperCase() || null,
+    mise_en_circulation: val.mise_en_circulation || null,
+    date_achat: val.date_achat || null,
+    prix_achat: prix,
+    assureur: val.assureur?.trim() || null,
+    contrat_assurance: val.contrat_assurance?.trim() || null,
+    traceur_imei: val.traceur_imei?.trim() || null,
   };
 }
 
@@ -330,7 +361,7 @@ function FormulaireVoiture({ onFini }: { onFini: (id?: string) => void }) {
 function DetailVoiture({ voiture: v, emprunt, onFermer }: { voiture: Voiture; emprunt?: Emprunt; onFermer: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [onglet, setOnglet] = useState<'fiche' | 'entretiens' | 'emprunts'>('fiche');
+  const [onglet, setOnglet] = useState<'fiche' | 'documents' | 'entretiens' | 'emprunts'>('fiche');
   const [valeurs, setValeurs] = useState<Record<string, string>>(() => versValeurs(v));
   const [confirmer, setConfirmer] = useState(false);
 
@@ -380,6 +411,7 @@ function DetailVoiture({ voiture: v, emprunt, onFermer }: { voiture: Voiture; em
           {(
             [
               ['fiche', 'Fiche'],
+              ['documents', 'Documents'],
               ['entretiens', 'Entretiens'],
               ['emprunts', 'Emprunts'],
             ] as const
@@ -435,9 +467,190 @@ function DetailVoiture({ voiture: v, emprunt, onFermer }: { voiture: Voiture; em
             </div>
           </div>
         )}
+        {onglet === 'documents' && <Documents voiture={v} />}
         {onglet === 'entretiens' && <Entretiens voiture={v} />}
         {onglet === 'emprunts' && <Emprunts voiture={v} />}
       </div>
+    </div>
+  );
+}
+
+const CATEGORIES_DOC: Record<string, string> = {
+  carte_grise: 'Carte grise',
+  achat: 'Achat',
+  assurance: 'Assurance',
+  controle_technique: 'Contrôle technique',
+  entretien: 'Entretien',
+  reparation: 'Réparation',
+  sinistre: 'Sinistre',
+  amende: 'Amende',
+  traceur: 'Traceur GPS',
+  autre: 'Autre',
+};
+interface DocVoiture {
+  id: string;
+  categorie: string;
+  titre: string;
+  date_document: string | null;
+  resume: string | null;
+  chemin: string | null;
+  nom_fichier: string | null;
+}
+
+function Documents({ voiture: v }: { voiture: Voiture }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { utilisateur } = useAuth();
+  const [filtre, setFiltre] = useState('');
+  const [ajout, setAjout] = useState(false);
+  const [categorie, setCategorie] = useState('autre');
+  const [titre, setTitre] = useState('');
+  const [dateDoc, setDateDoc] = useState('');
+  const [fichier, setFichier] = useState<File | null>(null);
+
+  const { data: docs } = useQuery({
+    queryKey: ['voitures-documents', v.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('voitures_documents')
+        .select('id, categorie, titre, date_document, resume, chemin, nom_fichier')
+        .eq('vehicule_id', v.id)
+        .order('date_document', { ascending: false, nullsFirst: false });
+      if (error) throw error;
+      return (data ?? []) as DocVoiture[];
+    },
+  });
+
+  const ouvrir = async (d: DocVoiture) => {
+    if (!d.chemin) return;
+    const fenetre = window.open('', '_blank');
+    const { data, error } = await supabase.storage.from('alba-vehicules').createSignedUrl(d.chemin, 600);
+    if (error || !data) {
+      fenetre?.close();
+      toast.error('Impossible d’ouvrir le document');
+      return;
+    }
+    if (fenetre) fenetre.location.href = data.signedUrl;
+    else window.location.href = data.signedUrl;
+  };
+
+  const ajouter = useMutation({
+    mutationFn: async () => {
+      if (!titre.trim()) throw new Error('Indique un titre');
+      let chemin: string | null = null;
+      if (fichier) {
+        if (fichier.size > 20 * 1024 * 1024) throw new Error('Fichier trop lourd (20 Mo max)');
+        const ext = (fichier.name.split('.').pop() ?? 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+        chemin = `docs/${v.id}/${Date.now()}.${ext}`;
+        const { error } = await supabase.storage.from('alba-vehicules').upload(chemin, fichier, { contentType: fichier.type });
+        if (error) throw new Error('Envoi du fichier impossible (PDF ou photo uniquement)');
+      }
+      const { error } = await supabase.from('voitures_documents').insert({
+        vehicule_id: v.id,
+        categorie,
+        titre: titre.trim(),
+        date_document: dateDoc || null,
+        chemin,
+        nom_fichier: fichier?.name ?? null,
+        mime: fichier?.type ?? null,
+        cree_par_id: utilisateur?.id ?? null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Document ajouté');
+      setAjout(false);
+      setTitre('');
+      setDateDoc('');
+      setFichier(null);
+      qc.invalidateQueries({ queryKey: ['voitures-documents', v.id] });
+    },
+    onError: (e) => toast.error((e as Error).message),
+  });
+
+  const liste = (docs ?? []).filter((d) => !filtre || d.categorie === filtre);
+  const presentes = Array.from(new Set((docs ?? []).map((d) => d.categorie)));
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap gap-1.5 items-center">
+        <button
+          onClick={() => setFiltre('')}
+          className={cn('px-2.5 rounded-lg text-[12px] min-h-[34px]', !filtre ? 'bg-white/[0.08] text-text' : 'text-dim')}
+        >
+          Tout ({docs?.length ?? 0})
+        </button>
+        {presentes.map((c) => (
+          <button
+            key={c}
+            onClick={() => setFiltre(c)}
+            className={cn('px-2.5 rounded-lg text-[12px] min-h-[34px]', filtre === c ? 'bg-white/[0.08] text-text' : 'text-dim')}
+          >
+            {CATEGORIES_DOC[c] ?? c}
+          </button>
+        ))}
+        <button onClick={() => setAjout((x) => !x)} className="ml-auto text-nikito-cyan text-[13px] px-2 min-h-[34px]">
+          {ajout ? 'Annuler' : '+ Ajouter un document'}
+        </button>
+      </div>
+
+      {ajout && (
+        <div className="bg-bg-deep rounded-xl p-3 grid gap-2 sm:grid-cols-2">
+          <label className="grid gap-1 text-[12px] text-dim">
+            Type
+            <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className={champ}>
+              {Object.entries(CATEGORIES_DOC).map(([c, n]) => (
+                <option key={c} value={c}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-[12px] text-dim">
+            Date du document
+            <input type="date" value={dateDoc} onChange={(e) => setDateDoc(e.target.value)} className={champ} />
+          </label>
+          <label className="grid gap-1 text-[12px] text-dim sm:col-span-2">
+            Titre *
+            <input value={titre} onChange={(e) => setTitre(e.target.value)} maxLength={200} className={champ} />
+          </label>
+          <label className="grid gap-1 text-[12px] text-dim sm:col-span-2">
+            Fichier (PDF ou photo)
+            <input type="file" accept="application/pdf,image/*" onChange={(e) => setFichier(e.target.files?.[0] ?? null)} className="text-[13px] text-dim" />
+          </label>
+          <button
+            onClick={() => ajouter.mutate()}
+            disabled={ajouter.isPending}
+            className={cn('sm:col-span-2 bg-gradient-cta text-text rounded-[10px] text-[13px] font-bold min-h-[44px]', ajouter.isPending && 'opacity-40')}
+          >
+            Enregistrer le document
+          </button>
+        </div>
+      )}
+
+      {liste.length === 0 ? (
+        <div className="text-[13px] text-dim">Aucun document pour ce véhicule.</div>
+      ) : (
+        <div className="grid gap-1.5">
+          {liste.map((d) => (
+            <div key={d.id} className="bg-bg-deep rounded-xl px-3 py-2 flex gap-3 items-start">
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap gap-x-2 items-baseline">
+                  <span className="text-[11px] px-1.5 rounded bg-white/[0.06] text-dim">{CATEGORIES_DOC[d.categorie] ?? d.categorie}</span>
+                  <span className="text-[13px] font-semibold text-text">{d.titre}</span>
+                  {d.date_document && <span className="text-[12px] text-faint">{new Date(d.date_document).toLocaleDateString('fr-FR')}</span>}
+                </div>
+                {d.resume && <div className="text-[12px] text-dim mt-0.5">{d.resume}</div>}
+              </div>
+              {d.chemin && (
+                <button onClick={() => ouvrir(d)} className="text-nikito-cyan text-[13px] px-2 min-h-[36px] whitespace-nowrap">
+                  Ouvrir
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
