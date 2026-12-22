@@ -570,6 +570,21 @@ function Emprunts({ voiture: v }: { voiture: Voiture }) {
       return (data ?? []) as Emprunt[];
     },
   });
+  // Photos avant / après (liens signés, 1 h)
+  const { data: photos } = useQuery({
+    queryKey: ['voitures-photos', v.id, (emprunts ?? []).map((e) => e.id).join(',')],
+    enabled: (emprunts ?? []).length > 0,
+    queryFn: async () => {
+      const ids = (emprunts ?? []).map((e) => e.id);
+      const { data, error } = await supabase.from('voitures_photos').select('emprunt_id, moment, chemin').in('emprunt_id', ids).order('cree_le');
+      if (error) throw error;
+      const lignes = (data ?? []) as { emprunt_id: string; moment: 'avant' | 'apres'; chemin: string }[];
+      if (lignes.length === 0) return [];
+      const { data: urls, error: e2 } = await supabase.storage.from('alba-vehicules').createSignedUrls(lignes.map((l) => l.chemin), 3600);
+      if (e2) throw e2;
+      return lignes.map((l, i) => ({ ...l, url: urls?.[i]?.signedUrl ?? null }));
+    },
+  });
   const cloturer = useMutation({
     mutationFn: async (e: Emprunt) => {
       const k = versNombre(kmRetour);
@@ -604,6 +619,21 @@ function Emprunts({ voiture: v }: { voiture: Voiture }) {
             {e.motif && ` · ${e.motif}`}
           </div>
           {e.rendu_par_nom && e.rendu_par_nom !== e.emprunteur_nom && <div className="text-dim">Rendu par {e.rendu_par_nom}</div>}
+          {(['avant', 'apres'] as const).map((m) => {
+            const liste = (photos ?? []).filter((p) => p.emprunt_id === e.id && p.moment === m && p.url);
+            return liste.length > 0 ? (
+              <div key={m} className="grid gap-1">
+                <div className="text-[12px] text-dim">{m === 'avant' ? 'Photos au départ' : 'Photos au retour'}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {liste.map((p) => (
+                    <a key={p.chemin} href={p.url!} target="_blank" rel="noreferrer">
+                      <img src={p.url!} alt={m === 'avant' ? 'Photo au départ' : 'Photo au retour'} className="w-16 h-16 object-cover rounded-lg border border-white/[0.08]" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null;
+          })}
           {e.probleme && <div className="text-amber">⚠️ {e.probleme}</div>}
           {!e.rendu_le && (
             <div className="flex gap-2 mt-1">
