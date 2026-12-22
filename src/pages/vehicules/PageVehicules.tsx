@@ -35,6 +35,7 @@ interface Emprunt {
   rendu_le: string | null;
   km_retour: number | null;
   probleme: string | null;
+  rendu_par_nom?: string | null;
 }
 
 type TypeEntretien = 'revision' | 'ct' | 'reparation' | 'pneus' | 'assurance' | 'autre';
@@ -602,6 +603,7 @@ function Emprunts({ voiture: v }: { voiture: Voiture }) {
             {e.km_retour != null && ` → ${km(e.km_retour)}`}
             {e.motif && ` · ${e.motif}`}
           </div>
+          {e.rendu_par_nom && e.rendu_par_nom !== e.emprunteur_nom && <div className="text-dim">Rendu par {e.rendu_par_nom}</div>}
           {e.probleme && <div className="text-amber">⚠️ {e.probleme}</div>}
           {!e.rendu_le && (
             <div className="flex gap-2 mt-1">
@@ -628,11 +630,25 @@ function Emprunts({ voiture: v }: { voiture: Voiture }) {
 }
 
 function ModaleQr({ onFermer }: { onFermer: () => void }) {
+  const toast = useToast();
+  const [lien, setLien] = useState<string | null>(null);
   const [image, setImage] = useState<string | null>(null);
+  const [confirmer, setConfirmer] = useState(false);
+
+  const charger = async (nouveau: boolean) => {
+    const { data, error } = await supabase.rpc('voitures_qr_jeton', { p_nouveau: nouveau });
+    if (error || !data) {
+      toast.error(error?.message ?? 'Impossible de générer le QR code');
+      return;
+    }
+    const url = `${URL_QR_VEHICULE}?c=${data as string}`;
+    setLien(url);
+    setImage(await QRCode.toDataURL(url, { width: 640, margin: 2, errorCorrectionLevel: 'M' }));
+    if (nouveau) toast.success('Nouveau QR code créé : les anciens ne marchent plus');
+  };
   useEffect(() => {
-    QRCode.toDataURL(URL_QR_VEHICULE, { width: 640, margin: 2, errorCorrectionLevel: 'M' })
-      .then(setImage)
-      .catch(() => setImage(null));
+    void charger(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const imprimer = () => {
@@ -642,9 +658,8 @@ function ModaleQr({ onFermer }: { onFermer: () => void }) {
     w.document.write(
       `<!doctype html><html><head><meta charset="utf-8"><title>QR véhicules</title></head><body style="font-family:sans-serif;text-align:center;padding:40px">` +
         `<h1 style="font-size:28px;margin:0 0 8px">Emprunt d’un véhicule</h1>` +
-        `<p style="font-size:16px;margin:0 0 24px">Scanne ce code avec ton téléphone, connecte-toi à ALBA, puis choisis le véhicule.</p>` +
-        `<img src="${image}" style="width:360px;height:360px" alt="QR code"/>` +
-        `<p style="font-size:14px;color:#555">${URL_QR_VEHICULE}</p></body></html>`
+        `<p style="font-size:16px;margin:0 0 24px">Scanne ce code avec ton téléphone, tape ton nom, choisis le véhicule et note le kilométrage.<br/>Au retour, rescanne pour rendre le véhicule.</p>` +
+        `<img src="${image}" style="width:360px;height:360px" alt="QR code"/></body></html>`
     );
     w.document.close();
     w.onload = () => w.print();
@@ -655,11 +670,10 @@ function ModaleQr({ onFermer }: { onFermer: () => void }) {
       <div className="bg-bg-card w-full max-w-[420px] rounded-2xl border border-white/[0.08] p-5 text-center" onClick={(e) => e.stopPropagation()}>
         <div className="text-[15px] font-semibold mb-1">QR code d’emprunt</div>
         <p className="text-[12px] text-dim mb-3">
-          Un seul QR pour tous les véhicules : la personne scanne, se connecte à ALBA (compte ou code PIN), choisit la voiture et saisit le kilométrage.
+          Un seul QR pour tous les véhicules, sans compte : la personne scanne, tape son nom, choisit la voiture et note le kilométrage. Le QR contient un code secret : sans lui, la page ne s’ouvre pas.
         </p>
         {image ? <img src={image} alt="QR code d’emprunt" className="mx-auto w-[240px] h-[240px] rounded-lg bg-text" /> : <div className="text-dim text-sm">Génération…</div>}
-        <div className="text-[12px] text-dim mt-2">{URL_QR_VEHICULE}</div>
-        <div className="flex gap-2 justify-center mt-4">
+        <div className="flex flex-wrap gap-2 justify-center mt-4">
           <button onClick={onFermer} className="text-dim text-[13px] px-3 min-h-[44px]">
             Fermer
           </button>
@@ -668,9 +682,37 @@ function ModaleQr({ onFermer }: { onFermer: () => void }) {
               Télécharger
             </a>
           )}
+          {lien && (
+            <a href={lien} target="_blank" rel="noreferrer" className="bg-white/[0.06] text-text px-4 rounded-[10px] text-[13px] font-semibold min-h-[44px] flex items-center">
+              Tester
+            </a>
+          )}
           <button onClick={imprimer} disabled={!image} className="bg-gradient-cta text-text px-4 rounded-[10px] text-[13px] font-bold min-h-[44px]">
             Imprimer
           </button>
+        </div>
+        <div className="mt-4 text-[12px]">
+          {confirmer ? (
+            <span className="flex flex-wrap items-center justify-center gap-2">
+              <span className="text-red">Les QR déjà collés ne marcheront plus. Continuer ?</span>
+              <button onClick={() => setConfirmer(false)} className="text-dim px-2 min-h-[36px]">
+                Non
+              </button>
+              <button
+                onClick={() => {
+                  setConfirmer(false);
+                  void charger(true);
+                }}
+                className="text-red font-semibold px-2 min-h-[36px]"
+              >
+                Oui, nouveau QR
+              </button>
+            </span>
+          ) : (
+            <button onClick={() => setConfirmer(true)} className="text-dim underline min-h-[36px]">
+              QR perdu ou partagé ? Créer un nouveau QR
+            </button>
+          )}
         </div>
       </div>
     </div>
