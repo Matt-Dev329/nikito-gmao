@@ -18,7 +18,8 @@ const fetchSansBandeau = globalThis.fetch;
 // tout de suite, il est mis en file (table mails_recap) puis regroupé par domaine
 // dans un seul mail à 18 h (fonction envoyer-recap-mails). Même bloc partout.
 const RECAP_DOMAINE = "Contrôles";
-const RECAP_SI = (_sujet: string) => true;
+// Alerte des contrôles d'ouverture manquants : envoi immédiat, jamais en récap.
+const RECAP_SI = (_sujet: string) => false;
 async function mettreEnRecap(m: Record<string, unknown>): Promise<boolean> {
   try {
     const liste = (v: unknown) =>
