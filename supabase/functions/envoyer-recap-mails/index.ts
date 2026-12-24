@@ -26,6 +26,8 @@ const echapper = (t: string) =>
 
 const heureParis = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const jourCourtParis = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
 const jourParis = (d = new Date()) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }).format(d);
 
@@ -57,14 +59,46 @@ function lien(html: string | null): string | null {
   return m ? m[1] : null;
 }
 
-function corpsRecap(domaine: string, lignes: Ligne[]): string {
+/** État actuel d'un ticket au moment du récap */
+interface Etat {
+  numero_bt: string;
+  statut: string;
+  resolu_le: string | null;
+  supprime_le: string | null;
+  supprime_motif: string | null;
+  modifie_le: string | null;
+}
+
+const numeroBt = (sujet: string, html: string | null) =>
+  (sujet.match(/BT-\d{4}-\d+/) ?? html?.match(/BT-\d{4}-\d+/))?.[0] ?? null;
+
+/** Pastille « où en est le ticket maintenant » (couleur + texte) */
+function pastilleEtat(e: Etat | undefined): string {
+  if (!e) return "";
+  const quand = (iso: string | null) => (iso ? ` le ${jourCourtParis(iso)} à ${heureParis(iso)}` : "");
+  const [couleur, libelle] =
+    e.statut === "annule"
+      ? ["#8b92b8", `Annulé${quand(e.supprime_le)}${e.supprime_motif ? ` · ${e.supprime_motif}` : ""}`]
+      : e.statut === "resolu" || e.statut === "ferme"
+        ? ["#22C55E", `Résolu${quand(e.resolu_le)}`]
+        : e.statut === "en_pause"
+          ? ["#F6B44B", "En pause"]
+          : e.statut === "en_cours"
+            ? ["#5DE5FF", "En cours de réparation"]
+            : ["#FF4D6D", "Toujours ouvert"];
+  return `<div style="padding:2px 0 6px 0;"><span style="display:inline-block;font-size:12px;font-weight:700;color:#0a0e27;background:${couleur};border-radius:6px;padding:3px 8px;">État actuel : ${echapper(libelle)}</span></div>`;
+}
+
+function corpsRecap(domaine: string, lignes: Ligne[], etats: Map<string, Etat>): string {
   const items = lignes
     .map((l) => {
       const t = texte(l.html, l.sujet);
       const u = lien(l.html);
+      const bt = numeroBt(l.sujet, l.html);
       return `<tr><td style="padding:14px 0;border-bottom:1px solid #232a4d;">
-  <div style="font-size:12px;color:#5DE5FF;font-weight:700;">${heureParis(l.cree_le)}</div>
+  <div style="font-size:12px;color:#5DE5FF;font-weight:700;">${echapper(jourCourtParis(l.cree_le))} · ${heureParis(l.cree_le)}</div>
   <div style="font-size:15px;color:#ffffff;font-weight:600;padding:2px 0 4px 0;">${echapper(l.sujet)}</div>
+  ${bt ? pastilleEtat(etats.get(bt)) : ""}
   ${t ? `<div style="font-size:13px;color:#8b92b8;line-height:19px;">${echapper(t)}</div>` : ""}
   ${u ? `<a href="${echapper(u)}" style="font-size:13px;color:#5DE5FF;text-decoration:none;font-weight:600;">Ouvrir dans ALBA →</a>` : ""}
 </td></tr>`;
@@ -106,6 +140,17 @@ Deno.serve(async () => {
     groupes.set(k, [...(groupes.get(k) ?? []), l]);
   }
 
+  // État actuel des tickets cités (annulé, résolu, toujours ouvert…)
+  const numeros = [...new Set(((data ?? []) as Ligne[]).map((l) => numeroBt(l.sujet, l.html)).filter(Boolean))] as string[];
+  const etats = new Map<string, Etat>();
+  if (numeros.length) {
+    const { data: tickets } = await service
+      .from("incidents")
+      .select("numero_bt, statut, resolu_le, supprime_le, supprime_motif, modifie_le")
+      .in("numero_bt", numeros);
+    for (const e of (tickets ?? []) as Etat[]) etats.set(e.numero_bt, e);
+  }
+
   let envoyes = 0;
   const erreurs: string[] = [];
   for (const lignes of groupes.values()) {
@@ -128,7 +173,7 @@ Deno.serve(async () => {
         from: "ALBA by Nikito <noreply@nikito.tech>",
         to: [email],
         subject: `📬 Récap ${domaine} · ${aEnvoyer.length} message${aEnvoyer.length > 1 ? "s" : ""}`,
-        html: corpsRecap(domaine, aEnvoyer),
+        html: corpsRecap(domaine, aEnvoyer, etats),
       }),
     });
     if (r.ok) {
