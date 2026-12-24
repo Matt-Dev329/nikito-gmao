@@ -841,13 +841,13 @@ function FormulaireAjout({ type, onFini }: { type: TypeDocument; onFini: () => v
       />
       <input
         type="file"
-        accept="application/pdf,image/*"
+        accept={type === 'manuel' ? 'application/pdf,image/*,video/mp4' : 'application/pdf,image/*'}
         multiple={multiple}
         onChange={(e) => setFichiers(Array.from(e.target.files ?? []))}
         className="text-[13px] text-dim file:mr-3 file:rounded-lg file:border-0 file:bg-nikito-cyan/15 file:text-nikito-cyan file:px-3 file:py-2"
       />
       <div className="text-[11px] text-faint">
-        {multiple ? 'Un ou plusieurs PDF / images (sélection multiple), jusqu’à 500 Mo chacun' : 'PDF ou image, jusqu’à 500 Mo'}
+        {multiple ? 'Un ou plusieurs PDF / images (sélection multiple), jusqu’à 500 Mo chacun' : type === 'manuel' ? 'PDF, image ou vidéo MP4, jusqu’à 500 Mo' : 'PDF ou image, jusqu’à 500 Mo'}
         {fichiers.length === 1 && fichier ? ` · ${(fichier.size / 1024 / 1024).toFixed(1)} Mo sélectionnés` : ''}
         {fichiers.length > 1 ? ` · ${fichiers.length} fichiers sélectionnés (titre = nom du fichier)` : ''}
       </div>
