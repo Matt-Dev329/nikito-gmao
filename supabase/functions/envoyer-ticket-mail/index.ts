@@ -36,8 +36,100 @@ globalThis.fetch = (entree: Request | URL | string, init?: RequestInit) => {
  * tickets qu'on a le droit de voir. L'appelant est en copie et en « répondre à ».
  * Chaque envoi est tracé dans le ticket (meta.envois_mail).
  *
+ * Si l'appelant a connecté sa boîte Outlook (profil → outlook-connexion), le
+ * mail part de SA vraie adresse via Microsoft Graph, photos en pièces jointes,
+ * et il est rangé dans ses éléments envoyés. Sinon : envoi ALBA (Resend).
+ *
  * Appel : POST { incident_id, destinataires: string[], message?: string }
  */
+
+const MS_CLIENT = Deno.env.get("MS_CLIENT_ID") ?? "";
+const MS_SECRET = Deno.env.get("MS_CLIENT_SECRET") ?? "";
+const MS_TENANT = Deno.env.get("MS_TENANT_ID") || "organizations";
+/** Pièces jointes : images seulement, 2,8 Mo au total (limite d'un envoi Graph) */
+const PJ_MAX_TOTAL = 2_800_000;
+const IMAGE = /\.(jpe?g|png|webp|heic|heif)$/i;
+
+const base64 = (octets: Uint8Array) => {
+  let bin = "";
+  for (let i = 0; i < octets.length; i += 0x8000) bin += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+
+type Service = ReturnType<typeof createClient>;
+
+/**
+ * Envoi depuis la boîte Outlook de l'utilisateur. null = pas de connexion
+ * Outlook (on passera par ALBA) ; sinon le résultat de l'envoi.
+ */
+async function envoyerViaOutlook(
+  service: Service,
+  utilisateurId: string,
+  mail: { a: string[]; sujet: string; html: string; fichiers: { bucket: string; chemin: string; nom: string }[] },
+): Promise<{ ok: boolean; erreur?: string; email?: string } | null> {
+  if (!MS_CLIENT || !MS_SECRET) return null;
+  const { data: cx } = await service.from("outlook_connexions").select("refresh_token, email").eq("utilisateur_id", utilisateurId).maybeSingle();
+  if (!cx?.refresh_token) return null;
+
+  const r = await fetch(`https://login.microsoftonline.com/${MS_TENANT}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: MS_CLIENT,
+      client_secret: MS_SECRET,
+      grant_type: "refresh_token",
+      refresh_token: cx.refresh_token as string,
+      scope: "offline_access Mail.Send",
+    }),
+  });
+  const t = await r.json().catch(() => ({}));
+  if (!r.ok || !t.access_token) {
+    console.error("envoyer-ticket-mail: jeton Outlook", r.status, t.error);
+    // Connexion expirée ou retirée : on l'oublie, l'utilisateur la refera
+    if (t.error === "invalid_grant") await service.from("outlook_connexions").delete().eq("utilisateur_id", utilisateurId);
+    return { ok: false, erreur: "Connexion Outlook expirée : reconnecte ta boîte dans ton profil." };
+  }
+  if (t.refresh_token && t.refresh_token !== cx.refresh_token) {
+    await service.from("outlook_connexions").update({ refresh_token: t.refresh_token, maj_le: new Date().toISOString() }).eq("utilisateur_id", utilisateurId);
+  }
+
+  // Photos en pièces jointes (les vidéos et le surplus restent en liens)
+  const pj: Record<string, string>[] = [];
+  let total = 0;
+  for (const f of mail.fichiers.filter((x) => IMAGE.test(x.chemin))) {
+    const { data } = await service.storage.from(f.bucket).download(f.chemin);
+    if (!data) continue;
+    const octets = new Uint8Array(await data.arrayBuffer());
+    if (total + octets.length > PJ_MAX_TOTAL) continue;
+    total += octets.length;
+    const ext = (f.chemin.match(/\.([a-z0-9]+)$/i)?.[1] ?? "jpg").toLowerCase();
+    pj.push({
+      "@odata.type": "#microsoft.graph.fileAttachment",
+      name: `${f.nom.replace(/[^\wÀ-ÿ -]+/g, "").trim() || "photo"}.${ext}`,
+      contentType: data.type || (ext === "png" ? "image/png" : "image/jpeg"),
+      contentBytes: base64(octets),
+    });
+  }
+
+  const envoi = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${t.access_token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: {
+        subject: mail.sujet,
+        body: { contentType: "HTML", content: mail.html },
+        toRecipients: mail.a.map((address) => ({ emailAddress: { address } })),
+        attachments: pj,
+      },
+      saveToSentItems: true,
+    }),
+  });
+  if (!envoi.ok) {
+    console.error("envoyer-ticket-mail: Graph", envoi.status, await envoi.text());
+    return { ok: false, erreur: `Envoi depuis Outlook impossible (${envoi.status})` };
+  }
+  return { ok: true, email: (cx.email as string) ?? undefined };
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -187,10 +279,13 @@ Deno.serve(async (req: Request) => {
 
     // Liens temporaires vers les photos / vidéos
     const photos: { nom: string; url: string }[] = [];
+    const fichiers: { bucket: string; chemin: string; nom: string }[] = [];
     const signer = async (bucket: string, chemins: string[] | null | undefined, libelle: string) => {
       for (const [i, chemin] of (chemins ?? []).filter(Boolean).entries()) {
+        const nom = `${libelle} ${i + 1}${/\.(mov|mp4|webm)$/i.test(chemin) ? " (vidéo)" : ""}`;
+        fichiers.push({ bucket, chemin, nom });
         const { data } = await service.storage.from(bucket).createSignedUrl(chemin, DUREE_LIEN_PHOTO);
-        if (data?.signedUrl) photos.push({ nom: `${libelle} ${i + 1}${/\.(mov|mp4|webm)$/i.test(chemin) ? " (vidéo)" : ""}`, url: data.signedUrl });
+        if (data?.signedUrl) photos.push({ nom, url: data.signedUrl });
       }
     };
     await signer("alba-incidents", inc.photos_urls as string[] | null, "Signalement");
@@ -237,20 +332,30 @@ Deno.serve(async (req: Request) => {
       photos,
     });
 
-    const envoi = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: "ALBA by Nikito <noreply@nikito.tech>",
-        to: destinataires,
-        ...(moi.email ? { cc: [moi.email], reply_to: moi.email } : {}),
-        subject: `Ticket ${inc.numero_bt}${parc?.nom ? ` — ${parc.nom}` : ""} — ${inc.titre ?? ""}`.slice(0, 200),
-        html,
-      }),
-    });
-    if (!envoi.ok) {
-      console.error("envoyer-ticket-mail: Resend", envoi.status, await envoi.text());
-      return repondre({ success: false, error: `Envoi du mail impossible (${envoi.status})` }, 502);
+    const sujet = `Ticket ${inc.numero_bt}${parc?.nom ? ` — ${parc.nom}` : ""} — ${inc.titre ?? ""}`.slice(0, 200);
+
+    // 1) Depuis la vraie boîte Outlook de l'appelant, s'il l'a connectée
+    const outlook = await envoyerViaOutlook(service, moi.id, { a: destinataires, sujet, html, fichiers });
+    if (outlook && !outlook.ok) return repondre({ success: false, error: outlook.erreur }, 502);
+    const via = outlook?.ok ? "outlook" : "alba";
+
+    // 2) Sinon, envoi ALBA (noreply), l'appelant en copie et en « répondre à »
+    if (!outlook) {
+      const envoi = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: "ALBA by Nikito <noreply@nikito.tech>",
+          to: destinataires,
+          ...(moi.email ? { cc: [moi.email], reply_to: moi.email } : {}),
+          subject: sujet,
+          html,
+        }),
+      });
+      if (!envoi.ok) {
+        console.error("envoyer-ticket-mail: Resend", envoi.status, await envoi.text());
+        return repondre({ success: false, error: `Envoi du mail impossible (${envoi.status})` }, 502);
+      }
     }
 
     // Trace dans le ticket
@@ -261,12 +366,12 @@ Deno.serve(async (req: Request) => {
       .update({
         meta: {
           ...meta,
-          envois_mail: [...envois, { le: new Date().toISOString(), par_id: moi.id, par_nom: expediteur, a: destinataires, message: message || null }],
+          envois_mail: [...envois, { le: new Date().toISOString(), par_id: moi.id, par_nom: expediteur, a: destinataires, message: message || null, via }],
         },
       })
       .eq("id", incidentId);
 
-    return repondre({ success: true, destinataires });
+    return repondre({ success: true, destinataires, via, depuis: outlook?.email ?? null });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("envoyer-ticket-mail:", message);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useMonOutlook } from '@/hooks/useMonOutlook';
 
 const EMAIL = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]{2,}$/;
 const MAX = 5;
@@ -33,6 +34,7 @@ export function ModaleEnvoyerTicketMail({
   const [message, setMessage] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const { data: outlook } = useMonOutlook();
 
   const liste = adresses(saisie);
   const invalides = liste.filter((a) => !EMAIL.test(a));
@@ -47,7 +49,9 @@ export function ModaleEnvoyerTicketMail({
         body: { incident_id: incidentId, destinataires: liste, message: message.trim() },
       });
       if (error || !data?.success) throw new Error((data?.error as string) || error?.message || 'Envoi impossible');
-      toast.success(`Ticket ${numeroBT} envoyé à ${liste.join(', ')}`);
+      toast.success(
+        `Ticket ${numeroBT} envoyé à ${liste.join(', ')}${data.via === 'outlook' ? ` depuis ${data.depuis ?? 'ton Outlook'}` : ''}`
+      );
       qc.invalidateQueries({ queryKey: ['incidents'] });
       qc.invalidateQueries({ queryKey: ['incident'] });
       onClose();
@@ -67,8 +71,9 @@ export function ModaleEnvoyerTicketMail({
         <div>
           <div className="text-[16px] font-bold">✉️ Envoyer {numeroBT} par mail</div>
           <div className="text-[12px] text-dim mt-0.5">
-            Le mail contient le détail du ticket, les interventions et les liens vers les photos (valables 7 jours). Tu es
-            en copie, et la personne peut te répondre directement.
+            {outlook?.connecte
+              ? `Le mail part de ta boîte Outlook (${outlook.email ?? 'ton adresse'}) avec le détail du ticket, les interventions et les photos en pièces jointes. Il sera dans tes éléments envoyés.`
+              : 'Le mail contient le détail du ticket, les interventions et les liens vers les photos (valables 7 jours). Tu es en copie, et la personne peut te répondre directement. Pour qu’il parte de ta propre adresse, connecte ton Outlook dans ton profil.'}
           </div>
         </div>
 
