@@ -10,7 +10,6 @@ import { getDeviceHash } from '@/lib/deviceFingerprint';
 import { cn } from '@/lib/utils';
 import { isPlatformAuthenticatorAvailable, registerPasskey } from '@/lib/webauthn';
 import { activerPush, desactiverPush, etatPush, type EtatPush } from '@/lib/push';
-import { useMonOutlook } from '@/hooks/useMonOutlook';
 
 const roleLabels: Record<string, string> = {
   direction: 'Direction',
@@ -89,7 +88,6 @@ export function PageProfil() {
       </div>
 
       <SectionNotifications />
-      <SectionOutlook />
       <SectionGPS utilisateurId={utilisateur.id} initial={utilisateur.consentement_gps} />
       <SectionPasskeys utilisateurId={utilisateur.id} />
       <SectionAppareils utilisateurId={utilisateur.id} />
@@ -104,89 +102,6 @@ function InfoRow({ label, value }: { label: string; value: string }) {
     <div>
       <div className="text-[11px] text-dim uppercase tracking-wider mb-1">{label}</div>
       <div className="text-sm font-medium">{value}</div>
-    </div>
-  );
-}
-
-const RETOURS_OUTLOOK: Record<string, [string, 'success' | 'error' | 'info']> = {
-  ok: ['Boîte Outlook connectée : tes tickets partiront de ton adresse', 'success'],
-  refuse: ['Connexion Outlook annulée', 'info'],
-  erreur: ['La connexion Outlook a échoué, réessaie', 'error'],
-  non_configure: ["La connexion Outlook n'est pas encore activée par l'informatique", 'info'],
-};
-
-/** Connexion de la boîte Outlook : les tickets envoyés par mail partent de la vraie adresse */
-function SectionOutlook() {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const { data: outlook, isLoading } = useMonOutlook();
-  const [enCours, setEnCours] = useState(false);
-
-  // Retour de Microsoft : ?outlook=ok|refuse|erreur|non_configure
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const retour = params.get('outlook');
-    if (!retour) return;
-    const [texte, type] = RETOURS_OUTLOOK[retour] ?? RETOURS_OUTLOOK.erreur;
-    toast[type](texte);
-    params.delete('outlook');
-    const reste = params.toString();
-    window.history.replaceState(null, '', window.location.pathname + (reste ? `?${reste}` : ''));
-    qc.invalidateQueries({ queryKey: ['mon-outlook'] });
-  }, [toast, qc]);
-
-  const connecter = async () => {
-    setEnCours(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('outlook-connexion', { body: { action: 'url' } });
-      if (error) throw error;
-      if (!data?.url) throw new Error((data?.error as string) || 'Connexion impossible');
-      window.location.href = data.url as string;
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Connexion impossible');
-      setEnCours(false);
-    }
-  };
-
-  const deconnecter = async () => {
-    setEnCours(true);
-    try {
-      const { error } = await supabase.functions.invoke('outlook-connexion', { body: { action: 'deconnecter' } });
-      if (error) throw error;
-      toast.info('Boîte Outlook déconnectée');
-      qc.invalidateQueries({ queryKey: ['mon-outlook'] });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Déconnexion impossible');
-    } finally {
-      setEnCours(false);
-    }
-  };
-
-  return (
-    <div className="bg-bg-card rounded-2xl p-5 md:p-6 mb-4">
-      <div className="text-[11px] text-dim uppercase tracking-wider mb-3">Ma boîte mail</div>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <div className="text-sm font-medium">Envoyer les tickets depuis mon Outlook</div>
-          <div className="text-[12px] text-dim mt-0.5">
-            {outlook?.connecte
-              ? `Connectée : ${outlook.email ?? 'boîte Outlook'}. Les tickets envoyés par mail partent de ton adresse, photos jointes, et sont rangés dans tes éléments envoyés.`
-              : 'Une fois connectée, « Envoyer par mail » sur un ticket part de ta vraie adresse, avec les photos en pièces jointes.'}
-          </div>
-        </div>
-        {!isLoading && (
-          <button
-            onClick={outlook?.connecte ? deconnecter : connecter}
-            disabled={enCours}
-            className={cn(
-              'px-4 min-h-[44px] rounded-[10px] text-[13px] font-bold flex-shrink-0 disabled:opacity-50',
-              outlook?.connecte ? 'bg-white/10 text-dim' : 'bg-gradient-cta text-text'
-            )}
-          >
-            {enCours ? '…' : outlook?.connecte ? 'Déconnecter' : 'Connecter Outlook'}
-          </button>
-        )}
-      </div>
     </div>
   );
 }

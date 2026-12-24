@@ -40,7 +40,11 @@ globalThis.fetch = (entree: Request | URL | string, init?: RequestInit) => {
  * mail part de SA vraie adresse via Microsoft Graph, photos en pièces jointes,
  * et il est rangé dans ses éléments envoyés. Sinon : envoi ALBA (Resend).
  *
- * Appel : POST { incident_id, destinataires: string[], message?: string }
+ * Mode « brouillon » : rien n'est envoyé. La fonction renvoie un fichier .eml
+ * (mail non envoyé, photos jointes) qu'Outlook ouvre comme un nouveau mail prêt
+ * à partir de la boîte de l'utilisateur. Destinataires facultatifs.
+ *
+ * Appel : POST { incident_id, destinataires: string[], message?: string, mode?: "brouillon" }
  */
 
 const MS_CLIENT = Deno.env.get("MS_CLIENT_ID") ?? "";
@@ -129,6 +133,53 @@ async function envoyerViaOutlook(
     return { ok: false, erreur: `Envoi depuis Outlook impossible (${envoi.status})` };
   }
   return { ok: true, email: (cx.email as string) ?? undefined };
+}
+
+/** Trace dans le ticket (meta.envois_mail) */
+async function tracer(service: Service, inc: { meta: unknown }, incidentId: string, envoi: Record<string, unknown>) {
+  const meta = (inc.meta ?? {}) as Record<string, unknown>;
+  const envois = Array.isArray(meta.envois_mail) ? meta.envois_mail : [];
+  await service.from("incidents").update({ meta: { ...meta, envois_mail: [...envois, envoi] } }).eq("id", incidentId);
+}
+
+/** Photos jointes au brouillon : 10 Mo au total, le reste reste en liens dans le mail */
+const EML_PJ_MAX = 10_000_000;
+const b64Lignes = (octets: Uint8Array) => base64(octets).replace(/.{76}/g, "$&\r\n");
+const enteteUtf8 = (t: string) => `=?UTF-8?B?${base64(new TextEncoder().encode(t))}?=`;
+const nomAscii = (t: string) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w .()-]+/g, "").trim() || "photo";
+
+/** Mail non envoyé (X-Unsent) au format .eml : Outlook l'ouvre comme un nouveau mail */
+async function creerEml(
+  service: Service,
+  mail: { a: string[]; sujet: string; html: string; fichiers: { bucket: string; chemin: string; nom: string }[] },
+): Promise<string> {
+  const bord = `ALBA-${crypto.randomUUID()}`;
+  const parties: string[] = [
+    `--${bord}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64Lignes(new TextEncoder().encode(mail.html))}\r\n`,
+  ];
+  let total = 0;
+  for (const f of mail.fichiers.filter((x) => IMAGE.test(x.chemin))) {
+    const { data } = await service.storage.from(f.bucket).download(f.chemin);
+    if (!data) continue;
+    const octets = new Uint8Array(await data.arrayBuffer());
+    if (total + octets.length > EML_PJ_MAX) continue;
+    total += octets.length;
+    const ext = (f.chemin.match(/\.([a-z0-9]+)$/i)?.[1] ?? "jpg").toLowerCase();
+    const type = data.type || (ext === "png" ? "image/png" : "image/jpeg");
+    const nom = `${nomAscii(f.nom)}.${ext}`;
+    parties.push(
+      `--${bord}\r\nContent-Type: ${type}; name="${nom}"\r\nContent-Disposition: attachment; filename="${nom}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64Lignes(octets)}\r\n`,
+    );
+  }
+  const entetes = [
+    "X-Unsent: 1",
+    ...(mail.a.length ? [`To: ${mail.a.join(", ")}`] : []),
+    `Subject: ${enteteUtf8(mail.sujet)}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${bord}"`,
+  ];
+  return `${entetes.join("\r\n")}\r\n\r\n${parties.join("")}--${bord}--\r\n`;
 }
 
 const corsHeaders = {
@@ -222,7 +273,8 @@ Deno.serve(async (req: Request) => {
       ? [...new Set(corps.destinataires.filter((d: unknown) => typeof d === "string").map((d: string) => d.trim().toLowerCase()))]
       : [];
     if (!incidentId) return repondre({ success: false, error: "Ticket manquant" }, 400);
-    if (destinataires.length === 0) return repondre({ success: false, error: "Indique au moins une adresse mail" }, 400);
+    const brouillon = corps.mode === "brouillon";
+    if (destinataires.length === 0 && !brouillon) return repondre({ success: false, error: "Indique au moins une adresse mail" }, 400);
     if (destinataires.length > MAX_DESTINATAIRES)
       return repondre({ success: false, error: `${MAX_DESTINATAIRES} destinataires maximum` }, 400);
     const invalide = destinataires.find((d) => !EMAIL.test(d) || d.length > 200);
@@ -334,6 +386,13 @@ Deno.serve(async (req: Request) => {
 
     const sujet = `Ticket ${inc.numero_bt}${parc?.nom ? ` — ${parc.nom}` : ""} — ${inc.titre ?? ""}`.slice(0, 200);
 
+    // Brouillon : fichier .eml à ouvrir dans Outlook, rien n'est envoyé
+    if (brouillon) {
+      const eml = await creerEml(service, { a: destinataires, sujet, html: avecBandeauAlba(html) as string, fichiers });
+      await tracer(service, inc, incidentId, { le: new Date().toISOString(), par_id: moi.id, par_nom: expediteur, a: destinataires, message: message || null, via: "brouillon" });
+      return repondre({ success: true, via: "brouillon", eml, nom_fichier: `Ticket ${inc.numero_bt}.eml` });
+    }
+
     // 1) Depuis la vraie boîte Outlook de l'appelant, s'il l'a connectée
     const outlook = await envoyerViaOutlook(service, moi.id, { a: destinataires, sujet, html, fichiers });
     if (outlook && !outlook.ok) return repondre({ success: false, error: outlook.erreur }, 502);
@@ -358,18 +417,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Trace dans le ticket
-    const meta = (inc.meta ?? {}) as Record<string, unknown>;
-    const envois = Array.isArray(meta.envois_mail) ? meta.envois_mail : [];
-    await service
-      .from("incidents")
-      .update({
-        meta: {
-          ...meta,
-          envois_mail: [...envois, { le: new Date().toISOString(), par_id: moi.id, par_nom: expediteur, a: destinataires, message: message || null, via }],
-        },
-      })
-      .eq("id", incidentId);
+    await tracer(service, inc, incidentId, { le: new Date().toISOString(), par_id: moi.id, par_nom: expediteur, a: destinataires, message: message || null, via });
 
     return repondre({ success: true, destinataires, via, depuis: outlook?.email ?? null });
   } catch (err) {
