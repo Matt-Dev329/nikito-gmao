@@ -98,6 +98,8 @@ export interface ModaleSignalerV2Props {
 
 const CATEGORIE_ICONS: Record<string, string> = {
   'Arcade': '\u{1F579}\u{FE0F}', 'Ascenseur': '\u{1F6D7}', 'Bowling': '\u{1F3B3}', 'Casier': '\u{1F510}',
+  // « Cuisine anniversaire » avant « Cuisine » : la recherche se fait par début de nom
+  'Cuisine anniversaire': '\u{1F373}\u{1F973}', 'Cuisine': '\u{1F373}',
   'Ch\u00e2teau': '\u{1F3F0}', '\u00c9clairage': '\u{1F4A1}', 'Escalator': '\u{1FA9C}', 'Fl\u00e9chettes': '\u{1F3AF}',
   'I-Quiz': '\u{2753}', 'Immersive': '\u{1F97D}', 'Karaok\u00e9': '\u{1F3A4}', 'Karting': '\u{1F3CE}\u{FE0F}',
   'Lancer': '\u{1FA93}', 'Laser': '\u{1F52B}', 'Mini-golf': '\u{26F3}', 'Monte-charge': '\u{1F4E6}',
