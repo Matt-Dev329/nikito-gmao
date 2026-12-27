@@ -107,8 +107,6 @@ export function FormulaireBlesse({
   const avecDeplacer = niveau !== 3;
   /** Numéro affiché d'une question (décalé quand la question 1 est masquée) */
   const q = (n: number) => (avecDeplacer ? n : n - 1);
-  // Niveau 2 : client à rappeler (le niveau 3 l'est toujours)
-  const [aRappeler, setARappeler] = useState(false);
   const [blessure, setBlessure] = useState('');
   const [date, setDate] = useState(aujourdhuiParis());
   const [heure, setHeure] = useState(heureActuelle());
@@ -179,7 +177,8 @@ export function FormulaireBlesse({
           contact_telephone: telephone,
           roller_ref: rollerRef.trim(),
           niveau,
-          a_rappeler: niveau === 2 ? aRappeler : niveau === 3,
+          // Niveaux 2 et 3 : client toujours à appeler (rappels jusqu'à validation de l'appel)
+          a_rappeler: niveau === 2 || niveau === 3,
           blessure,
           survenu_le: new Date(`${date}T${heure}`).toISOString(),
           activite,
@@ -281,14 +280,13 @@ export function FormulaireBlesse({
             valeur={niveau}
             onChange={setNiveau}
           />
-          {niveau === 2 && (
-            <label className="flex items-center gap-2.5 mt-2.5 px-3 min-h-[44px] rounded-[10px] border border-amber/40 bg-amber/[0.06] text-[13px] cursor-pointer">
-              <input type="checkbox" checked={aRappeler} onChange={(e) => setARappeler(e.target.checked)} className="accent-nikito-cyan w-4 h-4" />
-              <span>
-                📞 <strong>Client à rappeler</strong>
-                <span className="block text-[11px] text-dim">Rappel envoyé au manager tant que l’appel n’est pas validé</span>
+          {(niveau === 2 || niveau === 3) && (
+            <div className="mt-2.5 px-3 py-2 rounded-[10px] border border-amber/40 bg-amber/[0.06] text-[13px]">
+              📞 <strong>Client à appeler</strong>
+              <span className="block text-[11px] text-dim">
+                Obligatoire aux niveaux 2 et 3 : rappel envoyé au manager tous les 3 jours tant que l’appel n’est pas validé dans ALBA
               </span>
-            </label>
+            </div>
           )}
           {niveau === 3 && secouristes === false && (
             <div className="mt-2 text-[12px] text-red">
