@@ -20,6 +20,9 @@ const NIVEAU_CLS: Record<number, string> = {
 const dateHeure = (iso: string) =>
   new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const dateCourte = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR') : '—');
+/** Appel obligatoire (rappels automatiques) : niveau 3, ou niveau 2 coché « à rappeler » */
+const appelObligatoire = (d: { niveau: number | null; a_rappeler?: boolean | null }) => d.niveau === 3 || !!d.a_rappeler;
+
 const ouiNon = (b: boolean | null) => (b === null ? '—' : b ? 'Oui' : 'Non');
 
 /** Export Excel (CSV ; séparateur point-virgule, accents compris) des déclarations affichées */
@@ -254,12 +257,13 @@ export function PageBlesses() {
                   <span className="text-nikito-cyan font-semibold">{d.parcs?.code}</span>
                   <span>{d.activite}</span>
                   {d.est_mineur && <span className="text-[11px] bg-amber/15 text-amber px-2 py-0.5 rounded-md">Mineur</span>}
-                  {(d.niveau === 3 || d.a_rappeler) &&
-                    (d.client_appele_le ? (
-                      <span className="text-[11px] bg-green/15 text-green px-2 py-0.5 rounded-md">📞 Client appelé</span>
-                    ) : (
+                  {d.client_appele_le ? (
+                    <span className="text-[11px] bg-green/15 text-green px-2 py-0.5 rounded-md">📞 Client appelé</span>
+                  ) : (
+                    appelObligatoire(d) && (
                       <span className="text-[11px] font-semibold bg-red/15 text-red px-2 py-0.5 rounded-md">📞 Client à appeler</span>
-                    ))}
+                    )
+                  )}
                   <span className="text-dim text-[12px] ml-auto">{dateHeure(d.survenu_le)}</span>
                 </div>
                 <div className="text-[13px]">
@@ -269,11 +273,15 @@ export function PageBlesses() {
               </button>
               {ouvert === d.id && (
                 <div className="px-4 pb-4 grid gap-x-6 gap-y-1.5 sm:grid-cols-2 text-[13px] border-t border-white/[0.06] pt-3">
-                  {(d.niveau === 3 || d.a_rappeler) && (
+                  {(
                     <div
                       className={cn(
                         'sm:col-span-2 mb-2 rounded-[10px] border px-3 py-2.5 flex flex-wrap items-center gap-3',
-                        d.client_appele_le ? 'border-green/30 bg-green/[0.06]' : 'border-red/40 bg-red/[0.06]'
+                        d.client_appele_le
+                          ? 'border-green/30 bg-green/[0.06]'
+                          : appelObligatoire(d)
+                            ? 'border-red/40 bg-red/[0.06]'
+                            : 'border-white/10 bg-white/[0.03]'
                       )}
                     >
                       {d.client_appele_le ? (
@@ -285,10 +293,21 @@ export function PageBlesses() {
                       ) : (
                         <>
                           <div className="text-[13px] flex-1 min-w-[200px]">
-                            <strong className="text-red">📞 Client à appeler</strong>
-                            <div className="text-[12px] text-dim">
-                              Téléphone : {d.contact_telephone || '—'} · rappel envoyé tous les 3 jours tant que ce n'est pas validé
-                            </div>
+                            {appelObligatoire(d) ? (
+                              <>
+                                <strong className="text-red">📞 Client à appeler</strong>
+                                <div className="text-[12px] text-dim">
+                                  Téléphone : {d.contact_telephone || '—'} · rappel envoyé tous les 3 jours tant que ce n'est pas validé
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <strong>📞 Appel du client</strong>
+                                <div className="text-[12px] text-dim">
+                                  Téléphone : {d.contact_telephone || '—'} · facultatif : valide si le client a été appelé
+                                </div>
+                              </>
+                            )}
                           </div>
                           <button
                             onClick={() => setAValiderAppel(d)}
@@ -447,7 +466,7 @@ function ModaleSupprimerBlesse({
   );
 }
 
-/** Niveau 3 : valider que le client a été appelé (arrête les rappels tous les 3 jours) */
+/** Valider que le client a été appelé (tous niveaux ; arrête les rappels quand l'appel était obligatoire) */
 function ModaleAppelClient({
   declaration,
   onClose,
@@ -469,7 +488,9 @@ function ModaleAppelClient({
       toast.error(error.message);
       return;
     }
-    toast.success(`${declaration.numero} : appel du client validé, plus de rappel`);
+    toast.success(
+      `${declaration.numero} : appel du client validé${appelObligatoire(declaration) ? ', plus de rappel' : ''}`
+    );
     onValide();
   };
 
