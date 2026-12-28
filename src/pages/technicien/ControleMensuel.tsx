@@ -5,6 +5,7 @@ import { estActivitePrincipale } from '@/components/layout/GardeControleMensuel'
 import { cn } from '@/lib/utils';
 import { ModaleQuitterSansValider } from '@/components/ui/ModaleQuitterSansValider';
 import { SelectionParc } from '@/components/controles/SelectionParc';
+import { BandeauZonesFermees } from '@/components/controles/BandeauZonesFermees';
 import { BoutonRetourGmao } from '@/components/controles/BoutonRetourGmao';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -420,6 +421,8 @@ export function ControleMensuel() {
           </div>
           <BoutonRetourGmao />
         </header>
+
+        <BandeauZonesFermees parcId={parcId} />
 
         <div className="bg-bg-deep px-3 md:px-[18px] py-3 md:py-3.5 border-b border-white/[0.04]">
           <div className="flex justify-between mb-2">

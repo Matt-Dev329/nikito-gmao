@@ -52,5 +52,6 @@ export interface FermetureActivite {
   rouvert_par_nom: string | null;
   note_reouverture: string | null;
   declare_par_nom: string | null;
+  photos: string[] | null;
   parcs?: { code: string; nom: string } | null;
 }

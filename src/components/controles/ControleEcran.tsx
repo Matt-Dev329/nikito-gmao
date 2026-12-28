@@ -65,6 +65,8 @@ interface ControleEcranProps {
   /** Libellé du bouton de validation (par défaut : tout le contrôle) */
   validationLabel?: string;
   headerRightSlot?: React.ReactNode;
+  /** Bandeau sous les onglets de zones (ex. activités fermées) */
+  bandeau?: React.ReactNode;
 }
 
 const typeLabels: Record<TypeControle, string> = {
@@ -96,6 +98,7 @@ export function ControleEcran({
   validationDisabledRaison,
   validationLabel = 'Valider le controle · signature electronique',
   headerRightSlot,
+  bandeau,
 }: ControleEcranProps) {
   const zoneActiveValidee = zones.find((z) => z.code === zoneActiveCode)?.validee;
   const totalPoints = zones.reduce((sum, z) => sum + z.count, 0);
@@ -171,6 +174,8 @@ export function ControleEcran({
       />
 
       <ZonesTabs zones={zones} active={zoneActiveCode} onChange={onChangeZone} />
+
+      {bandeau}
 
       <main className="p-3 px-3 md:p-3.5 md:px-[18px] flex flex-col gap-2.5">
         <ZoneCard

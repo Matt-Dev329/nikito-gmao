@@ -14,22 +14,52 @@ export interface PointCharge {
   norme_associee?: string | null;
 }
 
+export interface ZoneFermee {
+  categorie_id: string;
+  activite: string;
+  cause: string;
+  depuis: string;
+}
+
+/** Zones (activités entières) signalées fermées en ce moment — lisible aussi par la tablette staff */
+async function chargerZonesFermees(parcId: string): Promise<ZoneFermee[]> {
+  const { data, error } = await supabase.rpc('zones_fermees_parc', { p_parc_id: parcId });
+  // Ne bloque jamais un contrôle : en cas d'erreur, toutes les zones restent proposées
+  if (error) return [];
+  return (data ?? []) as ZoneFermee[];
+}
+
+export function useZonesFermees(parcId: string | undefined) {
+  return useQuery({
+    queryKey: ['zones_fermees', parcId],
+    enabled: !!parcId,
+    queryFn: () => chargerZonesFermees(parcId!),
+  });
+}
+
 export function usePointsControle(parcId: string | undefined, typeControle: TypeControle) {
   return useQuery({
     queryKey: ['points_controle', parcId, typeControle],
     queryFn: async () => {
       if (!parcId) return [];
-      const { data, error } = await supabase
-        .from('v_points_applicables_par_parc')
-        .select('*')
-        .eq('parc_id', parcId)
-        .eq('type_controle', typeControle)
-        .eq('actif_pour_parc', true)
-        .order('categorie_nom')
-        .order('ordre');
+      const [{ data, error }, fermees] = await Promise.all([
+        supabase
+          .from('v_points_applicables_par_parc')
+          .select('*')
+          .eq('parc_id', parcId)
+          .eq('type_controle', typeControle)
+          .eq('actif_pour_parc', true)
+          .order('categorie_nom')
+          .order('ordre'),
+        chargerZonesFermees(parcId),
+      ]);
       if (error) throw error;
+      // Activité signalée fermée (page Fermetures d'activité) : sa zone sort du contrôle
+      const idsFermes = new Set(fermees.map((z) => z.categorie_id));
 
-      return (data ?? []).map((d: Record<string, unknown>) => ({
+      return (data ?? [])
+        .filter((d: Record<string, unknown>) => !idsFermes.has(d.categorie_id as string))
+        .map((d: Record<string, unknown>) => ({
         point_id: d.point_id as string,
         libelle: d.point_libelle as string,
         ordre: (d.ordre as number) ?? 0,

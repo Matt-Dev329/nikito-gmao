@@ -3,6 +3,7 @@ import { aujourdhuiParis } from '@/lib/dates';
 import { estErreurReseau, mettreActionEnFile } from '@/lib/horsLigne/file';
 import { useNavigate } from 'react-router-dom';
 import { BoutonActualiser } from '@/components/ui/BoutonActualiser';
+import { BandeauZonesFermees } from '@/components/controles/BandeauZonesFermees';
 import { ControleEcran, photoManquante, type PointControleVue, type ZoneVue } from '@/components/controles/ControleEcran';
 import { ModaleQuitterSansValider } from '@/components/ui/ModaleQuitterSansValider';
 import { ModaleSignalerV2 } from '@/components/forms/ModaleSignalerV2';
@@ -392,8 +393,9 @@ export function ControleOuverture({ typeControle = 'quotidien' }: { typeControle
   if (!pointsBruts?.length) {
     return (
       <div className="p-6">
-        <div className="text-dim text-sm">
-          Aucun point de controle {L.court} configure pour ce parc.
+        <BandeauZonesFermees parcId={parcId} />
+        <div className="text-dim text-sm mt-3">
+          Aucun point de controle {L.court} à faire pour ce parc.
         </div>
         <button
           onClick={() => navigate(retourDestination)}
@@ -485,6 +487,7 @@ export function ControleOuverture({ typeControle = 'quotidien' }: { typeControle
         onRetour={handleRetour}
         onChangerAgent={() => navigate('/staff/login')}
         onValider={handleValider}
+        bandeau={<BandeauZonesFermees parcId={parcId} />}
         validationLabel={`Valider la zone ${zoneActiveVue?.label ?? ''} · signature electronique`}
         validationDisabled={restants > 0 || photosManquantes > 0 || validerMutation.isPending}
         validationDisabledRaison={

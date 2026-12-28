@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ControleEcran, photoManquante, type PointControleVue, type ZoneVue } from '@/components/controles/ControleEcran';
 import { ModaleQuitterSansValider } from '@/components/ui/ModaleQuitterSansValider';
 import { SelectionParc } from '@/components/controles/SelectionParc';
+import { BandeauZonesFermees } from '@/components/controles/BandeauZonesFermees';
 import { BoutonRetourGmao } from '@/components/controles/BoutonRetourGmao';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -207,6 +208,7 @@ export function ControleHebdo() {
         parcCode={parc?.code ?? ''}
         parcNom={parc?.nom ?? ''}
         contexte={`${semaine} - Controle hebdomadaire`}
+        bandeau={<BandeauZonesFermees parcId={parcId} />}
         zones={zones}
         pointsZoneActive={pointsZoneActive}
         zoneActiveCode={activeZone}

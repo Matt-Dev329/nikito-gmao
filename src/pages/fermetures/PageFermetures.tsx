@@ -4,6 +4,8 @@ import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useParcs } from '@/hooks/queries/useReferentiel';
 import { cn } from '@/lib/utils';
+import { PhotosMultiples } from '@/components/shared/PhotosMultiples';
+import { useSignedUrls } from '@/hooks/useSignedUrl';
 import { CAUSES_FERMETURE, activitesDuParc, dureeLisible, type FermetureActivite } from '@/lib/fermetures';
 
 const dateHeure = (iso: string) =>
@@ -13,6 +15,31 @@ const dateHeure = (iso: string) =>
 const versChampDate = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+/** Vignettes des photos d'une fermeture (clic : ouvre en grand) */
+function PhotosFermeture({ chemins }: { chemins: string[] }) {
+  const { data: urls } = useSignedUrls(chemins, 'alba-incidents');
+  if (chemins.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2 mt-1">
+      {chemins.map((c, i) =>
+        urls?.[c] ? (
+          <a key={c} href={urls[c]} target="_blank" rel="noreferrer" className="w-20 h-20 rounded-lg overflow-hidden bg-bg-deep">
+            <img src={urls[c]} alt={`Photo ${i + 1}`} loading="lazy" className="w-full h-full object-cover" />
+          </a>
+        ) : (
+          <div key={c} className="w-20 h-20 rounded-lg bg-bg-deep animate-pulse" />
+        )
+      )}
+    </div>
+  );
+}
+
+const invaliderFermetures = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: ['fermetures_activite'] });
+  qc.invalidateQueries({ queryKey: ['zones_fermees'] });
+  qc.invalidateQueries({ queryKey: ['points_controle'] });
 };
 
 const champ = 'bg-bg-app border border-white/10 rounded-lg px-3 min-h-[44px] text-[14px] w-full';
@@ -93,6 +120,10 @@ export function PageFermetures() {
                   <span className="text-dim">Cause :</span> <strong>{f.cause}</strong>
                 </div>
                 {f.detail && <div className="text-[13px] whitespace-pre-wrap">{f.detail}</div>}
+                <PhotosFermeture chemins={f.photos ?? []} />
+                {!f.perimetre && (
+                  <div className="text-[12px] text-dim">🔒 Retiré des contrôles staff et technicien jusqu’à la réouverture.</div>
+                )}
                 <div className="text-[12px] text-dim">
                   Fermé le {dateHeure(f.ferme_le)}
                   {f.declare_par_nom ? ` par ${f.declare_par_nom}` : ''}
@@ -139,6 +170,7 @@ export function PageFermetures() {
                 {f.rouvert_par_nom ? ` · rouvert par ${f.rouvert_par_nom}` : ''}
                 {f.note_reouverture ? ` · ${f.note_reouverture}` : ''}
               </div>
+              <PhotosFermeture chemins={f.photos ?? []} />
             </div>
           ))}
         </section>
@@ -182,6 +214,7 @@ function ModaleFermeture({ parcs, onClose }: { parcs: { id: string; code: string
   const [detail, setDetail] = useState('');
   const [fermeLe, setFermeLe] = useState(versChampDate(new Date()));
   const [reouverture, setReouverture] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -196,7 +229,7 @@ function ModaleFermeture({ parcs, onClose }: { parcs: { id: string; code: string
     setEnvoi(true);
     setErreur(null);
     try {
-      const { error } = await supabase.rpc('declarer_fermeture_activite', {
+      const { data: id, error } = await supabase.rpc('declarer_fermeture_activite', {
         p_parc_id: parcId,
         p_activite: activiteFinale,
         p_perimetre: perimetre.trim(),
@@ -206,8 +239,12 @@ function ModaleFermeture({ parcs, onClose }: { parcs: { id: string; code: string
         p_reouverture_prevue: reouverture ? new Date(reouverture).toISOString() : null,
       });
       if (error) throw error;
+      if (photos.length > 0 && id) {
+        const { error: errPhotos } = await supabase.rpc('ajouter_photos_fermeture', { p_id: id, p_photos: photos });
+        if (errPhotos) toast.error('Fermeture enregistrée, mais les photos n’ont pas pu être jointes');
+      }
       toast.success(`${activiteFinale} signalé fermé${parc ? ` · ${parc.nom}` : ''}`);
-      qc.invalidateQueries({ queryKey: ['fermetures_activite'] });
+      invaliderFermetures(qc);
       onClose();
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Enregistrement impossible');
@@ -294,6 +331,21 @@ function ModaleFermeture({ parcs, onClose }: { parcs: { id: string; code: string
           />
         </label>
 
+        {parc && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-semibold">
+              Photos <span className="font-normal text-dim">(facultatif)</span>
+            </span>
+            <PhotosMultiples
+              bucketName="alba-incidents"
+              storagePath={`${parc.code}/fermetures`}
+              chemins={photos}
+              onChange={setPhotos}
+              label="📷 Ajouter une photo"
+            />
+          </div>
+        )}
+
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="text-[13px] font-semibold">Fermé depuis</span>
@@ -307,7 +359,10 @@ function ModaleFermeture({ parcs, onClose }: { parcs: { id: string; code: string
           </label>
         </div>
 
-        <div className="text-[12px] text-dim">Les responsables du parc reçoivent une notification.</div>
+        <div className="text-[12px] text-dim">
+          Les responsables du parc reçoivent une notification.
+          {!perimetre.trim() && ' L’activité sort des contrôles staff et technicien jusqu’à sa réouverture.'}
+        </div>
         {erreur && <div className="text-[13px] text-red">{erreur}</div>}
 
         <div className="flex gap-2 justify-end">
@@ -341,7 +396,7 @@ function ModaleReouverture({ fermeture, onClose }: { fermeture: FermetureActivit
       const { error } = await supabase.rpc('rouvrir_activite', { p_id: fermeture.id, p_note: note.trim() });
       if (error) throw error;
       toast.success(`${fermeture.activite} rouvert après ${dureeLisible(fermeture.ferme_le, null)}`);
-      qc.invalidateQueries({ queryKey: ['fermetures_activite'] });
+      invaliderFermetures(qc);
       onClose();
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Réouverture impossible');
