@@ -18,7 +18,7 @@ export function BandeauContactUrgence() {
       <span className="truncate">
         📞 <span className="hidden md:inline">En cas d’urgence ou pour une question, contactez le </span>
         <span className="md:hidden">Urgence ou question : </span>
-        <span className="font-bold">{NUMERO_AFFICHE}</span>
+        <span className="font-extrabold text-[15px] md:text-[18px] text-nikito-cyan tracking-wide">{NUMERO_AFFICHE}</span>
         <span className="hidden md:inline"> par appel ou WhatsApp</span>
       </span>
       <a

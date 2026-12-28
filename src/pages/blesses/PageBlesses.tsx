@@ -296,16 +296,14 @@ export function PageBlesses() {
                             {appelObligatoire(d) ? (
                               <>
                                 <strong className="text-red">📞 Client à appeler</strong>
-                                <div className="text-[12px] text-dim">
-                                  Téléphone : {d.contact_telephone || '—'} · rappel envoyé tous les 3 jours tant que ce n'est pas validé
-                                </div>
+                                <NumeroClient tel={d.contact_telephone} />
+                                <div className="text-[12px] text-dim">rappel envoyé tous les 3 jours tant que ce n'est pas validé</div>
                               </>
                             ) : (
                               <>
                                 <strong>📞 Appel du client</strong>
-                                <div className="text-[12px] text-dim">
-                                  Téléphone : {d.contact_telephone || '—'} · facultatif : valide si le client a été appelé
-                                </div>
+                                <NumeroClient tel={d.contact_telephone} />
+                                <div className="text-[12px] text-dim">facultatif : valide si le client a été appelé</div>
                               </>
                             )}
                           </div>
@@ -541,5 +539,18 @@ function Info({ k, v }: { k: string; v: string | null | undefined }) {
       <span className="text-dim text-[12px]">{k} : </span>
       {v || '—'}
     </div>
+  );
+}
+
+/** Numéro du client en gros, cliquable pour appeler directement */
+function NumeroClient({ tel }: { tel: string | null | undefined }) {
+  if (!tel) return <div className="text-[15px] font-semibold text-dim my-1">Pas de téléphone</div>;
+  return (
+    <a
+      href={`tel:${tel.replace(/[^\d+]/g, '')}`}
+      className="inline-block my-1 text-[22px] md:text-[24px] font-bold tracking-wide text-nikito-cyan underline-offset-4 hover:underline"
+    >
+      📞 {tel}
+    </a>
   );
 }
