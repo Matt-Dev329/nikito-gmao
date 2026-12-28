@@ -272,6 +272,7 @@ const iconMap: Record<string, (props: { className?: string }) => JSX.Element> = 
   'Préventif': IconPreventif,
   'MAJ Laser Game': IconPreventif,
   'Blessés': IconPreventif,
+  'Fermetures d’activité': IconOperations,
   'Certifications': IconCertifications,
   'Plaintes clients': IconPlaintes,
   'Contrôles': IconControles,

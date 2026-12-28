@@ -1,4 +1,5 @@
 import { ROLES_BLESSES } from '@/lib/blesses';
+import { ROLES_FERMETURES } from '@/lib/fermetures';
 import { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -80,6 +81,7 @@ const sections: { titre: string; items: NavItem[] }[] = [
       { to: '/gmao/equipements', label: 'Équipements', featureCode: 'equipements', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
       { to: '/gmao/procedures', label: 'Procédures', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'technicien', 'manager_parc', 'admin_it'] },
       { to: '/gmao/blesses', label: 'Blessés', roles: ROLES_BLESSES },
+      { to: '/gmao/fermetures', label: 'Fermetures d’activité', roles: ROLES_FERMETURES },
     ],
   },
   {

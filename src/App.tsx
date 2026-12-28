@@ -1,5 +1,6 @@
 import { EcranChargement } from '@/components/ui/EcranChargement';
 import { ROLES_BLESSES } from '@/lib/blesses';
+import { ROLES_FERMETURES } from '@/lib/fermetures';
 import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -82,6 +83,7 @@ const DeclarerBlesseStaff = page(() => import('@/pages/staff/DeclarerBlesseStaff
 const PageConsultationArcade = page(() => import('@/pages/arcade/PageConsultationArcade'), 'PageConsultationArcade');
 const PageCatalogueKarting = page(() => import('@/pages/catalogue/PageCatalogueKarting'), 'PageCatalogueKarting');
 const PageBlesses = page(() => import('@/pages/blesses/PageBlesses'), 'PageBlesses');
+const PageFermetures = page(() => import('@/pages/fermetures/PageFermetures'), 'PageFermetures');
 const PageAide = page(() => import('@/pages/aide/PageAide'), 'PageAide');
 const PageFormation = page(() => import('@/pages/formation/PageFormation'), 'PageFormation');
 const LayoutConformite = page(() => import('@/pages/conformite/LayoutConformite'), 'LayoutConformite');
@@ -184,6 +186,7 @@ export function App() {
           <Route path="preventif" element={<GardeAcces roles={ROLES_PILOTAGE}><PagePreventif /></GardeAcces>} />
           <Route path="mises-a-jour" element={<GardeAcces roles={ROLES_PILOTAGE}><PageMisesAJour /></GardeAcces>} />
           <Route path="blesses" element={<GardeAcces roles={ROLES_BLESSES}><PageBlesses /></GardeAcces>} />
+          <Route path="fermetures" element={<GardeAcces roles={ROLES_FERMETURES}><PageFermetures /></GardeAcces>} />
           <Route path="catalogue-karting" element={<PageCatalogueKarting />} />
           <Route path="certifications" element={<GardeAcces roles={ROLES_PILOTAGE}><PageCertifications /></GardeAcces>} />
           {/* Modules retirés (Flotte, Plaintes clients, IA prédictive) : retour à l'accueil */}

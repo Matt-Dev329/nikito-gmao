@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ViewAsSelector } from './ViewAsSelector';
 import { useTechnicienKartingEffectif } from '@/hooks/useViewAs';
 import { ROLES_BLESSES } from '@/lib/blesses';
+import { ROLES_FERMETURES } from '@/lib/fermetures';
 import { ROLES_PILOTAGE, ROLES_BONS_LECTURE, ROLES_DIRECTION_PARC, ROLES_DEMANDES_PRESTA, ROLES_HISTORIQUES, ROLES_HISTORIQUE_COMMANDES, aAcces, cheminOuvertTechnicienKarting, rolesSimulables, voitDemandesPrestataires, voitAnalysePannes, voitAnalysesPrestataires, voitStats, voitTableauDeBord, voitVehicules } from '@/lib/acces';
 
 interface MenuDrawerProps {
@@ -33,6 +34,7 @@ const menuItems: { to: string; label: string; icon: string; roles?: string[]; pr
   { to: '/tech/formations-personnel', label: 'Formations du personnel', icon: '🎓', roles: ROLES_PILOTAGE },
   { to: '/gmao/mises-a-jour', label: 'MAJ Laser Game', icon: '🎯', roles: ROLES_PILOTAGE },
   { to: '/gmao/blesses', label: 'Blessés', icon: '🩹', roles: ROLES_BLESSES },
+  { to: '/gmao/fermetures', label: 'Fermetures d’activité', icon: '⛔', roles: ROLES_FERMETURES },
   { to: '/gmao/catalogue-karting', label: 'Catalogue karting', icon: '🏎️', roles: ['direction', 'chef_maintenance', 'admin_it'] },
   { to: '/gmao/commander', label: 'Commander', icon: '🛒', roles: ['direction', 'chef_maintenance', 'directeur_parc', 'manager_parc', 'technicien', 'admin_it'] },
   { to: '/gmao/bloc-notes', label: 'Bloc-notes', icon: '🗒️', proprietaireSeul: true },
