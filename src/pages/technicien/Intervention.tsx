@@ -39,6 +39,8 @@ import { estErreurReseau, mettreActionEnFile } from '@/lib/horsLigne/file';
 import { exportInterventionPDF } from './exportInterventionPDF';
 import { formatChrono, cn, estCheminVideo } from '@/lib/utils';
 import type { Criticite } from '@/types/database';
+import { ChecklistKartingCloture } from '@/components/tickets/ChecklistKartingCloture';
+import { checklistKartingComplete, estActiviteKarting, texteChecklistKarting, type ChecklistKarting } from '@/lib/checklistKarting';
 
 type Etape = 'diagnostic' | 'pieces' | 'actions' | 'cloture';
 const etapes: { code: Etape; label: string }[] = [
@@ -224,6 +226,7 @@ export function Intervention() {
   const [actions, setActions] = useState('');
   const [premierCoup, setPremierCoup] = useState<boolean | null>(null);
   const [testActivite, setTestActivite] = useState<boolean | null>(null);
+  const [checklistKarting, setChecklistKarting] = useState<ChecklistKarting>({});
   // Clôture groupée : autres tickets réglés par la même réparation
   const [ticketsLies, setTicketsLies] = useState<TicketLie[]>([]);
   // Tickets cochés dans la liste (« Sélectionner plusieurs tickets ») : pré-cochés ici
@@ -293,6 +296,7 @@ export function Intervention() {
     actions: string;
     premierCoup: boolean | null;
     testActivite?: boolean | null;
+    checklistKarting?: ChecklistKarting;
     photoAvant: string | null;
     photoApres: string | null;
     photosAvant?: string[];
@@ -309,6 +313,7 @@ export function Intervention() {
     setActions(d?.actions ?? existingActions);
     setPremierCoup(d?.premierCoup ?? existingPremierCoup);
     setTestActivite(d?.testActivite ?? ((latestIntervention?.test_activite as boolean | null | undefined) ?? null));
+    setChecklistKarting(d?.checklistKarting ?? ((latestIntervention?.checklist_karting as ChecklistKarting | null | undefined) ?? {}));
     setEtapeActive(currentEtape);
     setPhotosAvant(d?.photosAvant ?? (d?.photoAvant ? [d.photoAvant] : serveurAvant));
     setPhotosApres(d?.photosApres ?? (d?.photoApres ? [d.photoApres] : serveurApres));
@@ -320,7 +325,7 @@ export function Intervention() {
   // Sauvegarde automatique de la saisie en cours (anti-perte réseau/veille).
   useAutoSaveDraft(
     draft.save,
-    { diagnostic, actions, premierCoup, testActivite, photoAvant, photoApres, photosAvant, photosApres, piecesAjoutees },
+    { diagnostic, actions, premierCoup, testActivite, checklistKarting, photoAvant, photoApres, photosAvant, photosApres, piecesAjoutees },
     initialized && dirty
   );
 
@@ -347,6 +352,9 @@ export function Intervention() {
   const activite = ((equip?.categories_equipement as Record<string, unknown> | null)?.activite as string | undefined) ?? null;
   const titre = [activite, equipLibelle || (incident?.titre as string)].filter(Boolean).join(' · ');
 
+  const estKarting = estActiviteKarting(activite);
+  const blocKarting = estKarting ? `\n\n${texteChecklistKarting(checklistKarting)}` : '';
+
   const handleCloturer = async () => {
     setErreur(null);
 
@@ -356,17 +364,21 @@ export function Intervention() {
     if (!photoApres && !photosFacultatives) return setErreur('La photo APRES réparation est obligatoire.');
     if (premierCoup === null) return setErreur('Indique si le problème a été résolu du 1er coup.');
     if (testActivite === null) return setErreur('Indique si le test de l’activité a été fait (oui ou non).');
+    if (estKarting && !checklistKartingComplete(checklistKarting))
+      return setErreur('Karting : réponds Oui ou Non aux 4 vérifications (pneus, freins, checking, ventilateurs).');
     if (!incident?.id) return setErreur('Incident introuvable.');
 
     const paramsCloture = {
       incidentId: incident.id as string,
       interventionId: (latestIntervention?.id as string) ?? null,
       diagnostic,
-      actions: ticketsLies.length
-        ? `${actions}\n\nMême cause, clôturés en même temps : ${ticketsLies.map((t) => t.numeroBT).join(', ')}`
-        : actions,
+      actions:
+        (ticketsLies.length
+          ? `${actions}\n\nMême cause, clôturés en même temps : ${ticketsLies.map((t) => t.numeroBT).join(', ')}`
+          : actions) + blocKarting,
       resoluPremierCoup: premierCoup,
       testActivite,
+      checklistKarting: estKarting ? (checklistKarting as Record<string, boolean>) : null,
       photoAvantUrl: photoAvant,
       photoApresUrl: photoApres,
       photosAvantUrls: photosAvant,
@@ -380,9 +392,10 @@ export function Intervention() {
         incidentId: t.id,
         interventionId: null,
         diagnostic: `Même cause que ${btNumero ?? ''} : ${diagnostic}`,
-        actions: `${actions}\n\nClôturé avec ${btNumero ?? ''} (même cause) — rapport complet et pièces sur ${btNumero ?? ''}.`,
+        actions: `${actions}\n\nClôturé avec ${btNumero ?? ''} (même cause) — rapport complet et pièces sur ${btNumero ?? ''}.${blocKarting}`,
         resoluPremierCoup: premierCoup,
         testActivite,
+        checklistKarting: estKarting ? (checklistKarting as Record<string, boolean>) : null,
         photosAvantUrls: photosAvant,
         photosApresUrls: photosApres,
         pieces: [],
@@ -1021,6 +1034,14 @@ export function Intervention() {
           onChange={(v) => { setTestActivite(v); setDirty(true); }}
           desactive={estResolu}
         />
+
+        {estKarting && (
+          <ChecklistKartingCloture
+            valeur={checklistKarting}
+            onChange={(v) => { setChecklistKarting(v); setDirty(true); }}
+            desactive={estResolu}
+          />
+        )}
 
         {!estResolu && (
           <TicketsMemeCause

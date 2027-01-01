@@ -18,6 +18,8 @@ export interface CloturerInterventionParams {
   pieces?: Array<{ pieceId: string; quantite: number }>;
   /** Test de l'activité après intervention (obligatoire pour fermer le ticket) */
   testActivite?: boolean | null;
+  /** Karting : vérifications Oui / Non saisies à la clôture */
+  checklistKarting?: Record<string, boolean> | null;
 }
 
 /**
@@ -62,6 +64,7 @@ export async function cloturerIntervention(
         photos_avant: photosAvant,
         photos_apres: photosApres,
         test_activite: params.testActivite ?? null,
+        ...(params.checklistKarting ? { checklist_karting: params.checklistKarting } : {}),
       })
       .eq('id', interventionId)
       .select('id');
@@ -81,6 +84,7 @@ export async function cloturerIntervention(
         photos_avant: photosAvant,
         photos_apres: photosApres,
         test_activite: params.testActivite ?? null,
+        ...(params.checklistKarting ? { checklist_karting: params.checklistKarting } : {}),
       })
       .select('id')
       .single();
